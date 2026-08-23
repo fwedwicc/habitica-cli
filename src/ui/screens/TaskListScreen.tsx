@@ -6,7 +6,7 @@ import { completeDaily } from "../../commands/completeDaily.js";
 import { completeTodo } from "../../commands/completeTodo.js";
 import type { Daily, Reward, ScoreResult, Todo } from "../../domain/models.js";
 import type { HabiticaService } from "../../services/habiticaService.js";
-import { formatScoreResult } from "../format.js";
+import { c, formatScoreResult } from "../format.js";
 
 type TaskKind = "todo" | "daily" | "reward";
 type ActionableTask = Todo | Daily | Reward;
@@ -17,6 +17,7 @@ interface Props {
   taskType: TaskKind;
   title: string;
   onBack: () => void;
+  colorsEnabled: boolean;
 }
 
 const VISIBLE_ROWS = 10;
@@ -48,7 +49,7 @@ function verbFor(taskType: TaskKind): string {
   return taskType === "reward" ? "Purchased" : "Completed";
 }
 
-export function TaskListScreen({ service, taskType, title, onBack }: Props) {
+export function TaskListScreen({ service, taskType, title, onBack, colorsEnabled }: Props) {
   const [tasks, setTasks] = useState<ActionableTask[]>([]);
   const [gold, setGold] = useState<number | null>(null);
   const [mode, setMode] = useState<Mode>("loading");
@@ -114,8 +115,8 @@ export function TaskListScreen({ service, taskType, title, onBack }: Props) {
     if (mode === "list") {
       if (lower === "q" || key.escape) return onBack();
       if (lower === "r") return void load();
-      if (key.downArrow) setCursor((c) => Math.min(c + 1, Math.max(tasks.length - 1, 0)));
-      if (key.upArrow) setCursor((c) => Math.max(c - 1, 0));
+      if (key.downArrow) setCursor((cur) => Math.min(cur + 1, Math.max(tasks.length - 1, 0)));
+      if (key.upArrow) setCursor((cur) => Math.max(cur - 1, 0));
       if (key.return && selected) setMode("confirm");
       return;
     }
@@ -134,59 +135,59 @@ export function TaskListScreen({ service, taskType, title, onBack }: Props) {
   const visible = tasks.slice(scrollOffset, scrollOffset + VISIBLE_ROWS);
 
   return (
-    <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={2} paddingY={1} width={56}>
-      <Text bold color="cyan">
+    <Box flexDirection="column" borderStyle="round" borderColor={c(colorsEnabled, "cyan")} paddingX={2} paddingY={1} width={56}>
+      <Text bold color={c(colorsEnabled, "cyan")}>
         {title}
       </Text>
 
       <Box marginTop={1} flexDirection="column">
-        {mode === "loading" && <Text dimColor>Loading...</Text>}
+        {mode === "loading" && <Text dimColor={colorsEnabled}>Loading...</Text>}
 
         {mode === "error" && (
           <>
-            <Text color="red">Error: {errorMessage}</Text>
-            <Text dimColor>Press any key to retry</Text>
+            <Text color={c(colorsEnabled, "red")}>Error: {errorMessage}</Text>
+            <Text dimColor={colorsEnabled}>Press any key to retry</Text>
           </>
         )}
 
         {mode !== "loading" && mode !== "error" && (
           <>
-            {scrollOffset > 0 && <Text dimColor>▲ more above</Text>}
-            {tasks.length === 0 && <Text dimColor>(nothing to act on)</Text>}
+            {scrollOffset > 0 && <Text dimColor={colorsEnabled}>▲ more above</Text>}
+            {tasks.length === 0 && <Text dimColor={colorsEnabled}>(nothing to act on)</Text>}
             {visible.map((task, i) => {
               const index = scrollOffset + i;
               const isCursor = index === cursor;
               return (
-                <Text key={task.id} inverse={isCursor} color={isCursor ? "cyan" : undefined}>
+                <Text key={task.id} inverse={isCursor} color={isCursor ? c(colorsEnabled, "cyan") : undefined}>
                   {`${isCursor ? "❯ " : "  "}${renderItemLabel(task, taskType)}`}
                 </Text>
               );
             })}
-            {scrollOffset + VISIBLE_ROWS < tasks.length && <Text dimColor>▼ more below</Text>}
+            {scrollOffset + VISIBLE_ROWS < tasks.length && <Text dimColor={colorsEnabled}>▼ more below</Text>}
           </>
         )}
 
         {mode === "confirm" && selected && (
           <Box marginTop={1}>
-            <Text color="yellow">{confirmMessage(selected, taskType, gold)}</Text>
+            <Text color={c(colorsEnabled, "yellow")}>{confirmMessage(selected, taskType, gold)}</Text>
           </Box>
         )}
 
         {mode === "acting" && (
           <Box marginTop={1}>
-            <Text dimColor>Working...</Text>
+            <Text dimColor={colorsEnabled}>Working...</Text>
           </Box>
         )}
 
         {mode === "result" && message && (
           <Box marginTop={1}>
-            <Text color="green">{message}</Text>
+            <Text color={c(colorsEnabled, "green")}>{message}</Text>
           </Box>
         )}
       </Box>
 
       <Box marginTop={1}>
-        <Text dimColor>
+        <Text dimColor={colorsEnabled}>
           {mode === "list" && "↑/↓ move · Enter act · R refresh · Q/Esc back"}
           {mode === "confirm" && "Y confirm · N cancel"}
           {mode === "result" && "Press any key to continue"}

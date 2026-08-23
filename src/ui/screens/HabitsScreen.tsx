@@ -4,13 +4,14 @@ import { HabiticaApiError } from "../../api/client.js";
 import { scoreHabit } from "../../commands/scoreHabit.js";
 import type { Habit } from "../../domain/models.js";
 import type { HabiticaService } from "../../services/habiticaService.js";
-import { formatScoreResult } from "../format.js";
+import { c, formatScoreResult } from "../format.js";
 
 type Mode = "loading" | "list" | "direction" | "acting" | "result" | "error";
 
 interface Props {
   service: HabiticaService;
   onBack: () => void;
+  colorsEnabled: boolean;
 }
 
 const VISIBLE_ROWS = 10;
@@ -20,7 +21,7 @@ function renderHabitLabel(habit: Habit): string {
   return `[${dir}] ${habit.text}  (up: ${habit.counterUp}, down: ${habit.counterDown})`;
 }
 
-export function HabitsScreen({ service, onBack }: Props) {
+export function HabitsScreen({ service, onBack, colorsEnabled }: Props) {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [mode, setMode] = useState<Mode>("loading");
   const [cursor, setCursor] = useState(0);
@@ -75,8 +76,8 @@ export function HabitsScreen({ service, onBack }: Props) {
     if (mode === "list") {
       if (lower === "q" || key.escape) return onBack();
       if (lower === "r") return void load();
-      if (key.downArrow) setCursor((c) => Math.min(c + 1, Math.max(habits.length - 1, 0)));
-      if (key.upArrow) setCursor((c) => Math.max(c - 1, 0));
+      if (key.downArrow) setCursor((cur) => Math.min(cur + 1, Math.max(habits.length - 1, 0)));
+      if (key.upArrow) setCursor((cur) => Math.max(cur - 1, 0));
       if (key.return && selected) {
         if (selected.upEnabled && selected.downEnabled) setMode("direction");
         else if (selected.upEnabled) void score("up");
@@ -100,59 +101,59 @@ export function HabitsScreen({ service, onBack }: Props) {
   const visible = habits.slice(scrollOffset, scrollOffset + VISIBLE_ROWS);
 
   return (
-    <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={2} paddingY={1} width={56}>
-      <Text bold color="cyan">
+    <Box flexDirection="column" borderStyle="round" borderColor={c(colorsEnabled, "cyan")} paddingX={2} paddingY={1} width={56}>
+      <Text bold color={c(colorsEnabled, "cyan")}>
         Habits
       </Text>
 
       <Box marginTop={1} flexDirection="column">
-        {mode === "loading" && <Text dimColor>Loading...</Text>}
+        {mode === "loading" && <Text dimColor={colorsEnabled}>Loading...</Text>}
 
         {mode === "error" && (
           <>
-            <Text color="red">Error: {errorMessage}</Text>
-            <Text dimColor>Press any key to retry</Text>
+            <Text color={c(colorsEnabled, "red")}>Error: {errorMessage}</Text>
+            <Text dimColor={colorsEnabled}>Press any key to retry</Text>
           </>
         )}
 
         {mode !== "loading" && mode !== "error" && (
           <>
-            {scrollOffset > 0 && <Text dimColor>▲ more above</Text>}
-            {habits.length === 0 && <Text dimColor>(no habits)</Text>}
+            {scrollOffset > 0 && <Text dimColor={colorsEnabled}>▲ more above</Text>}
+            {habits.length === 0 && <Text dimColor={colorsEnabled}>(no habits)</Text>}
             {visible.map((habit, i) => {
               const index = scrollOffset + i;
               const isCursor = index === cursor;
               return (
-                <Text key={habit.id} inverse={isCursor} color={isCursor ? "cyan" : undefined}>
+                <Text key={habit.id} inverse={isCursor} color={isCursor ? c(colorsEnabled, "cyan") : undefined}>
                   {`${isCursor ? "❯ " : "  "}${renderHabitLabel(habit)}`}
                 </Text>
               );
             })}
-            {scrollOffset + VISIBLE_ROWS < habits.length && <Text dimColor>▼ more below</Text>}
+            {scrollOffset + VISIBLE_ROWS < habits.length && <Text dimColor={colorsEnabled}>▼ more below</Text>}
           </>
         )}
 
         {mode === "direction" && selected && (
           <Box marginTop={1}>
-            <Text color="yellow">{`"${selected.text}" — score + or -?`}</Text>
+            <Text color={c(colorsEnabled, "yellow")}>{`"${selected.text}" — score + or -?`}</Text>
           </Box>
         )}
 
         {mode === "acting" && (
           <Box marginTop={1}>
-            <Text dimColor>Working...</Text>
+            <Text dimColor={colorsEnabled}>Working...</Text>
           </Box>
         )}
 
         {mode === "result" && message && (
           <Box marginTop={1}>
-            <Text color="green">{message}</Text>
+            <Text color={c(colorsEnabled, "green")}>{message}</Text>
           </Box>
         )}
       </Box>
 
       <Box marginTop={1}>
-        <Text dimColor>
+        <Text dimColor={colorsEnabled}>
           {mode === "list" && "↑/↓ move · Enter score · R refresh · Q/Esc back"}
           {mode === "direction" && "+ up · - down · Esc cancel"}
           {mode === "result" && "Press any key to continue"}

@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Box, Text, useInput } from "ink";
 import { HabiticaApiError } from "../../api/client.js";
 import type { Character } from "../../domain/models.js";
 import type { HabiticaService } from "../../services/habiticaService.js";
 import type { Screen } from "../App.js";
 import { ProgressBar } from "../components/ProgressBar.js";
+import { c } from "../format.js";
 
 interface MenuItem {
   key: string;
@@ -25,51 +26,47 @@ interface Props {
   service: HabiticaService;
   onNavigate: (screen: Screen) => void;
   onExit: () => void;
+  colorsEnabled: boolean;
 }
 
-export function MenuScreen({ service, onNavigate, onExit }: Props) {
+export function MenuScreen({ service, onNavigate, onExit, colorsEnabled }: Props) {
   const [character, setCharacter] = useState<Character | null>(null);
+  const [dueToday, setDueToday] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [cursor, setCursor] = useState(0);
 
-  useEffect(() => {
-    let cancelled = false;
+  const load = useCallback(async () => {
     setLoading(true);
-    service
-      .getCharacter()
-      .then((c) => {
-        if (!cancelled) {
-          setCharacter(c);
-          setError(null);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(err instanceof HabiticaApiError ? err.message : String(err));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+    try {
+      const [c, dailies] = await Promise.all([service.getCharacter(), service.getTasks("daily")]);
+      const due = dailies.filter((d) => d.isDue);
+      setCharacter(c);
+      setDueToday({ done: due.filter((d) => d.completed).length, total: due.length });
+      setError(null);
+    } catch (err) {
+      setError(err instanceof HabiticaApiError ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
   }, [service]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   useInput((input, key) => {
     const lower = input.toLowerCase();
-    if (lower === "q") {
-      onExit();
-      return;
-    }
+    if (lower === "q") return onExit();
+    if (lower === "s") return onNavigate("settings");
+    if (input === "?") return onNavigate("help");
+    if (lower === "r") return void load();
+
     const hotkeyItem = MENU_ITEMS.find((item) => item.key === lower);
-    if (hotkeyItem) {
-      onNavigate(hotkeyItem.screen);
-      return;
-    }
-    if (key.downArrow) setCursor((c) => (c + 1) % MENU_ITEMS.length);
-    if (key.upArrow) setCursor((c) => (c - 1 + MENU_ITEMS.length) % MENU_ITEMS.length);
+    if (hotkeyItem) return onNavigate(hotkeyItem.screen);
+
+    if (key.downArrow) setCursor((cur) => (cur + 1) % MENU_ITEMS.length);
+    if (key.upArrow) setCursor((cur) => (cur - 1 + MENU_ITEMS.length) % MENU_ITEMS.length);
     if (key.return) {
       const item = MENU_ITEMS[cursor];
       if (item) onNavigate(item.screen);
@@ -77,16 +74,16 @@ export function MenuScreen({ service, onNavigate, onExit }: Props) {
   });
 
   return (
-    <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={2} paddingY={1} width={50}>
+    <Box flexDirection="column" borderStyle="round" borderColor={c(colorsEnabled, "cyan")} paddingX={2} paddingY={1} width={50}>
       <Box justifyContent="center">
-        <Text bold color="cyan">
+        <Text bold color={c(colorsEnabled, "cyan")}>
           ⚔ HABITICA CLI
         </Text>
       </Box>
 
       <Box marginTop={1} flexDirection="column">
-        {loading && <Text dimColor>Loading character...</Text>}
-        {error && <Text color="red">Error: {error}</Text>}
+        {loading && <Text dimColor={colorsEnabled}>Loading...</Text>}
+        {error && <Text color={c(colorsEnabled, "red")}>Error: {error}</Text>}
         {character && (
           <>
             <Box justifyContent="space-between">
@@ -97,19 +94,24 @@ export function MenuScreen({ service, onNavigate, onExit }: Props) {
             </Box>
             <Box>
               <Text>HP: </Text>
-              <ProgressBar value={(character.hp / character.maxHp) * 100} color="red" />
+              <ProgressBar value={(character.hp / character.maxHp) * 100} color="red" colorsEnabled={colorsEnabled} />
             </Box>
             <Box>
               <Text>XP: </Text>
-              <ProgressBar value={(character.exp / character.toNextLevel) * 100} color="yellow" />
+              <ProgressBar value={(character.exp / character.toNextLevel) * 100} color="yellow" colorsEnabled={colorsEnabled} />
             </Box>
+            {dueToday && (
+              <Text dimColor={colorsEnabled}>
+                Due today: {dueToday.done}/{dueToday.total} dailies done
+              </Text>
+            )}
           </>
         )}
       </Box>
 
       <Box marginTop={1} flexDirection="column">
         {MENU_ITEMS.map((item, index) => (
-          <Text key={item.key} color={index === cursor ? "cyan" : undefined} inverse={index === cursor}>
+          <Text key={item.key} color={index === cursor ? c(colorsEnabled, "cyan") : undefined} inverse={index === cursor}>
             {`[${item.key.toUpperCase()}] ${item.icon}  ${item.label}`}
           </Text>
         ))}
@@ -117,7 +119,7 @@ export function MenuScreen({ service, onNavigate, onExit }: Props) {
       </Box>
 
       <Box marginTop={1}>
-        <Text dimColor>↑/↓ move · Enter select · letter keys jump · Q exit</Text>
+        <Text dimColor={colorsEnabled}>↑/↓ move · Enter select · S settings · ? help · Q exit</Text>
       </Box>
     </Box>
   );
