@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useHabiticaData } from "../../state/HabiticaDataContext.js";
+import { DragScrollList } from "../DragScrollList.js";
 
 export function TodosPanel() {
   const { tasks, loadTasks, loadingTasks, score } = useHabiticaData();
@@ -9,7 +10,7 @@ export function TodosPanel() {
   }, [loadTasks]);
 
   return (
-    <div className="panel-list">
+    <DragScrollList className="panel-list">
       {tasks.todo.length === 0 && loadingTasks !== "todo" && (
         <div className="panel-empty">Nothing to do. Nice.</div>
       )}
@@ -27,6 +28,6 @@ export function TodosPanel() {
           </div>
         </div>
       ))}
-    </div>
+    </DragScrollList>
   );
 }

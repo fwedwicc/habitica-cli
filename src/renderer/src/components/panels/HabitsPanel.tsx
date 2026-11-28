@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useHabiticaData } from "../../state/HabiticaDataContext.js";
+import { DragScrollList } from "../DragScrollList.js";
 
 export function HabitsPanel() {
   const { tasks, loadTasks, loadingTasks, score } = useHabiticaData();
@@ -9,7 +10,7 @@ export function HabitsPanel() {
   }, [loadTasks]);
 
   return (
-    <div className="panel-list">
+    <DragScrollList className="panel-list">
       {tasks.habit.length === 0 && loadingTasks !== "habit" && (
         <div className="panel-empty">No habits yet.</div>
       )}
@@ -25,10 +26,11 @@ export function HabitsPanel() {
             </button>
           )}
           <div className="habit-row-content">
-            <div className="task-row-title">{habit.text}</div>
+            <div className="habit-row-title">{habit.text}</div>
+            {habit.notes && <div className="habit-row-notes">{habit.notes}</div>}
             {(habit.counterUp > 0 || habit.counterDown > 0) && (
-              <div className="task-row-meta">
-                +{habit.counterUp} / -{habit.counterDown}
+              <div className="habit-row-counter">
+                ▶▶ +{habit.counterUp} | {habit.counterDown}
               </div>
             )}
           </div>
@@ -43,6 +45,6 @@ export function HabitsPanel() {
           )}
         </div>
       ))}
-    </div>
+    </DragScrollList>
   );
 }

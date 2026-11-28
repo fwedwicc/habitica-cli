@@ -7,11 +7,11 @@
   --surface-raised: rgba(255, 255, 255, 0.08);
   --surface-raised-hover: rgba(255, 255, 255, 0.13);
   --hairline: rgba(255, 255, 255, 0.1);
-  --accent-hp: #ff5c6c;
+  --accent-hp: #fda4af; /* tailwind rose-300 */
   --accent-mp: #5ac8fa;
   --accent-xp: #ffd60a;
   --accent-gold: #ffcc4d;
-  --accent-ok: #32d74b;
+  --accent-ok: #bef264; /* tailwind lime-300 */
   --radius-pill: 32px;
   --radius-panel: 28px;
 }
