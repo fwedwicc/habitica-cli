@@ -1,0 +1,23 @@
+.settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-row {
+  text-align: left;
+  background: var(--surface-raised);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 13px;
+  font-weight: 560;
+  transition: background 0.15s ease;
+}
+
+.settings-row:hover {
+  background: var(--surface-raised-hover);
+}
+
+.settings-row--danger {
+  color: var(--accent-hp);
+}

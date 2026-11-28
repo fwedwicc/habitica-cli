@@ -1,24 +1,31 @@
 {
-  "name": "habitica-cli",
+  "name": "habitica-notch",
   "version": "0.1.0",
   "private": true,
-  "description": "Personal terminal client for Habitica",
-  "type": "module",
+  "description": "A notch-style desktop widget for Habitica",
+  "main": "./out/main/index.js",
   "scripts": {
-    "dev": "tsx src/index.tsx",
-    "build": "tsc -p tsconfig.json",
-    "start": "node dist/index.js",
-    "typecheck": "tsc --noEmit"
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "start": "electron-vite preview",
+    "dist:win": "electron-vite build && electron-builder --win",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
   },
   "dependencies": {
-    "dotenv": "^16.4.5",
-    "ink": "^5.0.1",
-    "react": "^18.3.1"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
-    "@types/react": "^18.3.3",
-    "tsx": "^4.16.0",
-    "typescript": "^5.5.0"
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "motion": "^14.14.0",
+    "typescript": "^5.5.0",
+    "vite": "^8.4.0"
   }
 }

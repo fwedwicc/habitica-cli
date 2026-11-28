@@ -1,0 +1,205 @@
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import type { DockEdge } from "../../../../shared/ipc-contract.js";
+import {
+  collapsedBounds,
+  expandedBounds,
+  fromWindowBounds,
+  nearestEdge,
+  offsetFromBounds,
+  toWindowBounds,
+  type Bounds,
+} from "../../../../shared/windowGeometry.js";
+import { animateSpring, SPRING_DELIBERATE, SPRING_MOMENTUM } from "../../lib/springTween.js";
+import "../../styles/notchShell.css";
+
+const FIRST_RUN_BOUNDS: Bounds = { x: 0, y: 0, width: 380, height: 430 };
+const CLICK_THRESHOLD_PX = 5;
+const MOMENTUM_PROJECTION = 0.15;
+
+interface NotchShellProps {
+  isCollapsedView: boolean;
+  isFirstRun: boolean;
+  onTap?: () => void;
+  children: ReactNode;
+}
+
+export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: NotchShellProps) {
+  const [edge, setEdge] = useState<DockEdge>("right");
+  const [ready, setReady] = useState(false);
+
+  const offsetRef = useRef(120);
+  const workAreaRef = useRef({ x: 0, y: 0, width: 1920, height: 1080 });
+  const rectRef = useRef<Bounds>({ x: 0, y: 0, width: 64, height: 224 });
+  const cancelSpringRef = useRef<(() => void) | null>(null);
+  const skipNextBoundsEffectRef = useRef(false);
+  const dragRef = useRef<{
+    startScreenX: number;
+    startScreenY: number;
+    startRectX: number;
+    startRectY: number;
+    lastScreenX: number;
+    lastScreenY: number;
+    lastTime: number;
+    vx: number;
+    vy: number;
+    moved: boolean;
+    pointerId: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [settings, workArea, rect] = await Promise.all([
+        window.api.settings.get(),
+        window.api.window.getWorkArea(),
+        window.api.window.getRect(),
+      ]);
+      if (cancelled) return;
+      workAreaRef.current = workArea;
+      offsetRef.current = settings.dockOffset;
+      rectRef.current = fromWindowBounds(rect, settings.dockEdge);
+      setEdge(settings.dockEdge);
+      setReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (skipNextBoundsEffectRef.current) {
+      skipNextBoundsEffectRef.current = false;
+      return;
+    }
+    cancelSpringRef.current?.();
+
+    const target = isFirstRun
+      ? centeredFirstRunBounds(workAreaRef.current)
+      : isCollapsedView
+        ? collapsedBounds(edge, offsetRef.current, workAreaRef.current)
+        : expandedBounds(edge, offsetRef.current, workAreaRef.current);
+
+    cancelSpringRef.current = animateSpring(
+      rectRef.current,
+      target,
+      SPRING_DELIBERATE,
+      (value) => {
+        rectRef.current = value;
+        const win = toWindowBounds(value, isFirstRun ? null : edge);
+        window.api.window.setBounds(win.x, win.y, win.width, win.height);
+      }
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, isCollapsedView, isFirstRun, edge]);
+
+  function centeredFirstRunBounds(workArea: { x: number; y: number; width: number; height: number }): Bounds {
+    return {
+      x: workArea.x + Math.round((workArea.width - FIRST_RUN_BOUNDS.width) / 2),
+      y: workArea.y + Math.round((workArea.height - FIRST_RUN_BOUNDS.height) / 2),
+      width: FIRST_RUN_BOUNDS.width,
+      height: FIRST_RUN_BOUNDS.height,
+    };
+  }
+
+  function handlePointerDown(e: PointerEvent<HTMLDivElement>) {
+    if (!isCollapsedView || isFirstRun) return;
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    const now = performance.now();
+    dragRef.current = {
+      startScreenX: e.screenX,
+      startScreenY: e.screenY,
+      startRectX: rectRef.current.x,
+      startRectY: rectRef.current.y,
+      lastScreenX: e.screenX,
+      lastScreenY: e.screenY,
+      lastTime: now,
+      vx: 0,
+      vy: 0,
+      moved: false,
+      pointerId: e.pointerId,
+    };
+  }
+
+  function handlePointerMove(e: PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    if (!drag) return;
+
+    const deltaX = e.screenX - drag.startScreenX;
+    const deltaY = e.screenY - drag.startScreenY;
+    if (Math.abs(deltaX) + Math.abs(deltaY) > CLICK_THRESHOLD_PX) drag.moved = true;
+
+    const now = performance.now();
+    const dt = Math.max((now - drag.lastTime) / 1000, 1 / 240);
+    drag.vx = (e.screenX - drag.lastScreenX) / dt;
+    drag.vy = (e.screenY - drag.lastScreenY) / dt;
+    drag.lastScreenX = e.screenX;
+    drag.lastScreenY = e.screenY;
+    drag.lastTime = now;
+
+    const nextX = drag.startRectX + deltaX;
+    const nextY = drag.startRectY + deltaY;
+    rectRef.current = { ...rectRef.current, x: nextX, y: nextY };
+    const win = toWindowBounds(rectRef.current, edge);
+    window.api.window.moveTo(win.x, win.y);
+  }
+
+  async function handlePointerUp(e: PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (!drag) return;
+
+    if (!drag.moved) {
+      onTap?.();
+      return;
+    }
+
+    const rect = rectRef.current;
+    const centerX = rect.x + rect.width / 2 + drag.vx * MOMENTUM_PROJECTION;
+    const centerY = rect.y + rect.height / 2 + drag.vy * MOMENTUM_PROJECTION;
+
+    const workArea = await window.api.window.getDisplayWorkAreaForPoint(centerX, centerY);
+    workAreaRef.current = workArea;
+
+    const nextEdge = nearestEdge({ x: centerX, y: centerY }, workArea);
+    const projectedOffset =
+      offsetFromBounds(nextEdge, rect) + (nextEdge === "left" || nextEdge === "right" ? drag.vy : drag.vx) * MOMENTUM_PROJECTION;
+
+    const target = collapsedBounds(nextEdge, projectedOffset, workArea);
+    const finalOffset = offsetFromBounds(nextEdge, target);
+
+    cancelSpringRef.current?.();
+    cancelSpringRef.current = animateSpring(
+      rect,
+      target,
+      SPRING_MOMENTUM,
+      (value) => {
+        rectRef.current = value;
+        const win = toWindowBounds(value, nextEdge);
+        window.api.window.setBounds(win.x, win.y, win.width, win.height);
+      },
+      { x: drag.vx, y: drag.vy }
+    );
+
+    offsetRef.current = finalOffset;
+    if (nextEdge !== edge) {
+      skipNextBoundsEffectRef.current = true;
+      setEdge(nextEdge);
+    }
+    void window.api.settings.set({ dockEdge: nextEdge, dockOffset: finalOffset });
+  }
+
+  return (
+    <div
+      className="notch-shell"
+      data-edge={edge}
+      data-firstrun={isFirstRun}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={(e) => void handlePointerUp(e)}
+      onPointerCancel={(e) => void handlePointerUp(e)}
+    >
+      <div className="notch-card">{children}</div>
+    </div>
+  );
+}

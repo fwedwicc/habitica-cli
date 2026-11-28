@@ -1,0 +1,55 @@
+.notch-shell {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  display: flex;
+  touch-action: none;
+  cursor: grab;
+}
+
+.notch-shell:active {
+  cursor: grabbing;
+}
+
+/* Transparent breathing room (matches SHADOW_MARGIN) left for the card's drop
+   shadow to render into; omitted on the side flush against the screen edge. */
+.notch-shell[data-edge="right"] {
+  padding: 22px 0 22px 22px;
+}
+
+.notch-shell[data-edge="left"] {
+  padding: 22px 22px 22px 0;
+}
+
+.notch-shell[data-edge="top"] {
+  padding: 0 22px 22px 22px;
+}
+
+.notch-shell[data-edge="bottom"] {
+  padding: 22px 22px 0 22px;
+}
+
+.notch-shell[data-firstrun="true"] {
+  padding: 22px;
+}
+
+.notch-card {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  box-shadow:
+    0 20px 44px -10px rgba(0, 0, 0, 0.6),
+    0 6px 16px -4px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.view-surface {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
