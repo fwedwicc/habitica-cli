@@ -18,6 +18,7 @@ export function CollapsedView({ character }: CollapsedViewProps) {
 
   const hpPct = Math.max(0, Math.min(1, character.hp / character.maxHp));
   const xpPct = Math.max(0, Math.min(1, character.exp / character.toNextLevel));
+  const mpPct = Math.max(0, Math.min(1, character.mp / character.maxMp));
   const meta = classMeta(character.className);
 
   return (
@@ -25,13 +26,15 @@ export function CollapsedView({ character }: CollapsedViewProps) {
       <div className="collapsed-badge">
         <HabiticaAvatar avatar={character.avatar} size={36} />
       </div>
-      <div className="collapsed-level">{character.level}</div>
       <div className="collapsed-bars">
         <div className="mini-bar" data-tone="hp">
           <div className="mini-bar-fill" style={{ ["--pct" as string]: hpPct }} />
         </div>
         <div className="mini-bar" data-tone="xp">
           <div className="mini-bar-fill" style={{ ["--pct" as string]: xpPct }} />
+        </div>
+        <div className="mini-bar" data-tone="mp">
+          <div className="mini-bar-fill" style={{ ["--pct" as string]: mpPct }} />
         </div>
       </div>
     </div>

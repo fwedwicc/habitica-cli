@@ -1,9 +1,14 @@
 import type { DockEdge, WorkAreaBounds } from "./ipc-contract.js";
 
-/** Thickness of the collapsed pill, perpendicular to the docked edge. */
-export const PILL_THICKNESS = 64;
-/** Length of the collapsed pill, running along the docked edge. */
-export const PILL_LENGTH = 224;
+/** Thickness of the collapsed pill, perpendicular to the docked edge - fits
+ * the 36px avatar + 12px padding on each side, for both orientations. */
+export const PILL_THICKNESS = 60;
+/** Length of the collapsed pill when docked left/right, where the content
+ * stacks in a column (avatar above the 3 stat bars). */
+export const PILL_LENGTH = 92;
+/** Length of the collapsed pill when docked top/bottom, where the content
+ * lays out in a row (avatar beside the 3 stat bars) instead. */
+export const PILL_LENGTH_HORIZONTAL = 106;
 /** How far the expanded panel grows away from the docked edge. */
 export const PANEL_EXTRA = 336;
 /** Length of the expanded panel along the docked edge. */
@@ -42,9 +47,9 @@ export function collapsedBounds(edge: DockEdge, offset: number, workArea: WorkAr
     const x = edge === "left" ? workArea.x : workArea.x + workArea.width - PILL_THICKNESS;
     return { x, y, width: PILL_THICKNESS, height: PILL_LENGTH };
   }
-  const x = workArea.x + clampOffset(offset, workArea.width, PILL_LENGTH);
+  const x = workArea.x + clampOffset(offset, workArea.width, PILL_LENGTH_HORIZONTAL);
   const y = edge === "top" ? workArea.y : workArea.y + workArea.height - PILL_THICKNESS;
-  return { x, y, width: PILL_LENGTH, height: PILL_THICKNESS };
+  return { x, y, width: PILL_LENGTH_HORIZONTAL, height: PILL_THICKNESS };
 }
 
 export function expandedBounds(edge: DockEdge, offset: number, workArea: WorkAreaBounds): Bounds {

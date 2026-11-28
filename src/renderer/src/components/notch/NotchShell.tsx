@@ -104,6 +104,7 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
 
   function handlePointerDown(e: PointerEvent<HTMLDivElement>) {
     if (!isCollapsedView || isFirstRun) return;
+    cancelSpringRef.current?.();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     const now = performance.now();
     dragRef.current = {
@@ -140,8 +141,10 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     const nextX = drag.startRectX + deltaX;
     const nextY = drag.startRectY + deltaY;
     rectRef.current = { ...rectRef.current, x: nextX, y: nextY };
+    // Re-assert the full bounds (not just position) every move so the window
+    // can never drift to an unintended size while being dragged.
     const win = toWindowBounds(rectRef.current, edge);
-    window.api.window.moveTo(win.x, win.y);
+    window.api.window.setBounds(win.x, win.y, win.width, win.height);
   }
 
   async function handlePointerUp(e: PointerEvent<HTMLDivElement>) {
@@ -193,6 +196,7 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     <div
       className="notch-shell"
       data-edge={edge}
+      data-expanded={!isCollapsedView && !isFirstRun}
       data-firstrun={isFirstRun}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
