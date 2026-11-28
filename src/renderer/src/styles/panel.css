@@ -38,10 +38,16 @@
 
 .panel-list {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  scrollbar-width: none;
+}
+
+.panel-list::-webkit-scrollbar {
+  display: none;
 }
 
 .panel-empty {
@@ -59,6 +65,7 @@
   border-radius: 14px;
   padding: 10px 12px;
   position: relative;
+  flex-shrink: 0;
 }
 
 .task-row-text {
@@ -161,4 +168,52 @@
 .buy-button:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+.habit-row {
+  display: flex;
+  align-items: stretch;
+  background: var(--surface-raised);
+  border-radius: 14px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.habit-row-content {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+
+.habit-edge {
+  flex-shrink: 0;
+  width: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+  transition: filter 0.15s ease, transform 0.12s ease;
+}
+
+.habit-edge:hover {
+  filter: brightness(1.1);
+}
+
+.habit-edge:active {
+  filter: brightness(0.85);
+  transform: scale(0.94);
+}
+
+.habit-edge--up {
+  background: var(--accent-ok);
+}
+
+.habit-edge--down {
+  background: var(--accent-hp);
 }

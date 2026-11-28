@@ -4,12 +4,8 @@ import { HabiticaDataProvider, useHabiticaData } from "./state/HabiticaDataConte
 import { initialViewState, viewReducer, type ViewAction, type ViewState } from "./state/viewReducer.js";
 import { NotchShell } from "./components/notch/NotchShell.js";
 import { CollapsedView } from "./components/notch/CollapsedView.js";
-import { ExpandChoicePanel } from "./components/notch/ExpandChoicePanel.js";
+import { TasksView } from "./components/notch/TasksView.js";
 import { FirstRunSetup } from "./components/FirstRunSetup.js";
-import { HabitsPanel } from "./components/panels/HabitsPanel.js";
-import { DailiesPanel } from "./components/panels/DailiesPanel.js";
-import { TodosPanel } from "./components/panels/TodosPanel.js";
-import { RewardsPanel } from "./components/panels/RewardsPanel.js";
 import { SettingsPanel } from "./components/settings/SettingsPanel.js";
 
 export function App() {
@@ -56,18 +52,13 @@ function AppShell({ state, dispatch }: { state: ViewState; dispatch: Dispatch<Vi
           transition={{ duration: 0.16 }}
         >
           {state.view === "collapsed" && <CollapsedView character={character} />}
-          {state.view === "expand-choice" && (
-            <ExpandChoicePanel
+          {state.view === "expanded" && (
+            <TasksView
               character={character}
-              onChoosePanel={(panel) => dispatch({ type: "CHOOSE_PANEL", panel })}
               onOpenSettings={() => dispatch({ type: "OPEN_SETTINGS" })}
               onCollapse={() => dispatch({ type: "COLLAPSE" })}
             />
           )}
-          {state.view === "habits" && <HabitsPanel onBack={() => dispatch({ type: "BACK" })} />}
-          {state.view === "dailies" && <DailiesPanel onBack={() => dispatch({ type: "BACK" })} />}
-          {state.view === "todos" && <TodosPanel onBack={() => dispatch({ type: "BACK" })} />}
-          {state.view === "rewards" && <RewardsPanel onBack={() => dispatch({ type: "BACK" })} />}
           {state.view === "settings" && (
             <SettingsPanel
               onBack={() => dispatch({ type: "BACK" })}
