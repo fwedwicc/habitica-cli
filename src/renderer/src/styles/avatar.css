@@ -1,0 +1,33 @@
+.habitica-avatar {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: var(--surface-raised);
+}
+
+.habitica-avatar[data-shape="circle"] {
+  border-radius: 50%;
+}
+
+.habitica-avatar[data-shape="square"] {
+  border-radius: 16px;
+  border: 1px solid var(--hairline);
+}
+
+/* Fixed-size logical canvas (matches Habitica's own 141x147 avatar frame
+   1:1 in raw pixels) so every sprite can use its natural intrinsic size
+   and a constant pixel anchor instead of being stretched to fit. The whole
+   stage is then scaled as one rigid unit to fit the badge - this is what
+   keeps every layer perfectly aligned regardless of badge size. */
+.habitica-avatar-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-origin: center center;
+}
+
+.habitica-avatar-stage img {
+  position: absolute;
+  image-rendering: pixelated;
+  pointer-events: none;
+}

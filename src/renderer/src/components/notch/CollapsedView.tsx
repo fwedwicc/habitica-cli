@@ -1,4 +1,5 @@
-import { ClassIcon, classMeta } from "../../icons/ClassIcon.js";
+import { classMeta } from "../../icons/ClassIcon.js";
+import { HabiticaAvatar } from "../HabiticaAvatar.js";
 import type { Character } from "../../../../shared/domain/models.js";
 import "../../styles/collapsed.css";
 
@@ -22,7 +23,7 @@ export function CollapsedView({ character }: CollapsedViewProps) {
   return (
     <div className="collapsed" style={{ ["--class-color" as string]: meta.color }}>
       <div className="collapsed-badge">
-        <ClassIcon className={character.className} size={22} />
+        <HabiticaAvatar avatar={character.avatar} size={36} />
       </div>
       <div className="collapsed-level">{character.level}</div>
       <div className="collapsed-bars">

@@ -9,32 +9,54 @@
 
 .expand-choice-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: 8px;
+}
+
+.expand-choice-profile {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border-radius: 16px;
+  padding: 6px;
+  margin: -6px;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.expand-choice-profile:hover {
+  background: var(--surface-raised);
+}
+
+.expand-choice-profile:active {
+  transform: scale(0.98);
+}
+
+.expand-choice-portrait {
+  flex-shrink: 0;
+}
+
+.expand-choice-info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
 }
 
 .expand-choice-identity {
   display: flex;
   align-items: center;
-  gap: 10px;
-  text-align: left;
-  border-radius: 14px;
-  padding: 4px 6px 4px 4px;
-  margin: -4px -6px -4px -4px;
-  transition: background 0.15s ease, transform 0.12s ease;
-}
-
-.expand-choice-identity:hover {
-  background: var(--surface-raised);
-}
-
-.expand-choice-identity:active {
-  transform: scale(0.97);
+  gap: 8px;
+  min-width: 0;
 }
 
 .expand-choice-badge {
-  width: 40px;
-  height: 40px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   background: var(--surface-raised);
   border: 1px solid color-mix(in srgb, var(--class-color, #999) 45%, transparent);
@@ -45,14 +67,20 @@
 }
 
 .expand-choice-name {
-  font-size: 14.5px;
+  font-size: 13.5px;
   font-weight: 650;
   letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .expand-choice-sub {
-  font-size: 11.5px;
+  font-size: 10.5px;
   color: var(--ink-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .gear-button {
@@ -80,8 +108,8 @@
   flex-direction: column;
   gap: 8px;
   background: var(--surface-raised);
-  border-radius: 16px;
-  padding: 12px 14px;
+  border-radius: 14px;
+  padding: 10px 12px;
 }
 
 .expand-choice-gold {

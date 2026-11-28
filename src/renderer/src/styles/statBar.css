@@ -1,22 +1,20 @@
 .stat-bar {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 8px;
 }
 
-.stat-bar-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  color: var(--ink-dim);
-}
-
-.stat-bar-value {
-  font-variant-numeric: tabular-nums;
+.stat-bar-icon {
+  font-size: 13px;
+  line-height: 1;
+  width: 16px;
+  text-align: center;
+  flex-shrink: 0;
 }
 
 .stat-bar-track {
-  height: 6px;
+  flex: 1;
+  height: 8px;
   border-radius: 999px;
   background: var(--surface-raised);
   overflow: hidden;
@@ -39,4 +37,14 @@
 
 .stat-bar-fill--xp {
   background: linear-gradient(90deg, var(--accent-xp), #ffe066);
+}
+
+.stat-bar-value {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  min-width: 64px;
+  text-align: right;
 }

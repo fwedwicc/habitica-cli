@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
-import { ClassIcon, classMeta } from "../../icons/ClassIcon.js";
+import { classMeta } from "../../icons/ClassIcon.js";
+import { HabiticaAvatar } from "../HabiticaAvatar.js";
 import { StatBar } from "../StatBar.js";
 import type { Character } from "../../../../shared/domain/models.js";
 import "../../styles/expandChoice.css";
@@ -24,33 +25,43 @@ export function ExpandChoicePanel({ character, onChoosePanel, onOpenSettings, on
   return (
     <div className="expand-choice">
       <div className="expand-choice-header">
-        <button className="expand-choice-identity" onClick={onCollapse} aria-label="Minimize">
-          <div className="expand-choice-badge" style={meta ? { ["--class-color" as string]: meta.color } : undefined}>
-            {character && <ClassIcon className={character.className} size={24} />}
+        <button className="expand-choice-profile" onClick={onCollapse} aria-label="Minimize">
+          <div className="expand-choice-portrait">
+            {character && <HabiticaAvatar avatar={character.avatar} size={108} shape="square" />}
           </div>
-          <div>
-            <div className="expand-choice-name">{character?.name ?? "…"}</div>
-            <div className="expand-choice-sub">
-              Lv {character?.level ?? "—"} {meta?.label}
+          <div className="expand-choice-info">
+            <div className="expand-choice-identity">
+              <div
+                className="expand-choice-badge"
+                style={meta ? { ["--class-color" as string]: meta.color } : undefined}
+              >
+                {character && <HabiticaAvatar avatar={character.avatar} size={26} showPet={false} />}
+              </div>
+              <div>
+                <div className="expand-choice-name">{character?.name ?? "…"}</div>
+                <div className="expand-choice-sub">
+                  @{character?.name ?? "…"} · Level {character?.level ?? "—"} {meta?.label}
+                </div>
+              </div>
             </div>
+
+            {character && (
+              <div className="expand-choice-stats">
+                <StatBar value={character.hp} max={character.maxHp} tone="hp" />
+                <StatBar value={character.exp} max={character.toNextLevel} tone="xp" />
+                <StatBar value={character.mp} max={character.maxMp} tone="mp" />
+                <div className="expand-choice-gold">
+                  <span>🪙</span>
+                  {character.gold}
+                </div>
+              </div>
+            )}
           </div>
         </button>
         <button className="gear-button" onClick={onOpenSettings} aria-label="Settings">
           ⚙
         </button>
       </div>
-
-      {character && (
-        <div className="expand-choice-stats">
-          <StatBar label="HP" value={character.hp} max={character.maxHp} tone="hp" />
-          <StatBar label="MP" value={character.mp} max={character.maxMp} tone="mp" />
-          <StatBar label="XP" value={character.exp} max={character.toNextLevel} tone="xp" />
-          <div className="expand-choice-gold">
-            <span>🪙</span>
-            {character.gold}
-          </div>
-        </div>
-      )}
 
       <div className="panel-grid">
         {PANEL_OPTIONS.map((option, i) => (

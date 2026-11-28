@@ -20,12 +20,47 @@ export interface HabiticaStats {
   class: string;
 }
 
+export interface HabiticaGearEquipped {
+  weapon?: string;
+  armor?: string;
+  head?: string;
+  shield?: string;
+  back?: string;
+  body?: string;
+  eyewear?: string;
+  headAccessory?: string;
+}
+
+export interface HabiticaHairPreferences {
+  color: string;
+  base: number;
+  bangs: number;
+  beard: number;
+  mustache: number;
+  flower: number;
+}
+
+export interface HabiticaPreferences {
+  size: "slim" | "broad";
+  skin: string;
+  shirt: string;
+  hair: HabiticaHairPreferences;
+  background?: string;
+}
+
 export interface HabiticaUserResponse {
   _id: string;
   profile: {
     name: string;
   };
   stats: HabiticaStats;
+  preferences: HabiticaPreferences;
+  items: {
+    gear: {
+      equipped: HabiticaGearEquipped;
+    };
+    currentPet?: string;
+  };
 }
 
 export type HabiticaTaskType = "habit" | "daily" | "todo" | "reward";
