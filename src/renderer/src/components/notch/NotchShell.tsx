@@ -4,6 +4,7 @@ import {
   collapsedBounds,
   expandedBounds,
   fromWindowBounds,
+  isVerticalEdge,
   nearestEdge,
   offsetFromBounds,
   toWindowBounds,
@@ -26,7 +27,10 @@ interface NotchShellProps {
 export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: NotchShellProps) {
   const [edge, setEdge] = useState<DockEdge>("right");
   const [ready, setReady] = useState(false);
+  const [measuredLength, setMeasuredLength] = useState<number | null>(null);
+  const [measuredThickness, setMeasuredThickness] = useState<number | null>(null);
 
+  const cardRef = useRef<HTMLDivElement>(null);
   const offsetRef = useRef(120);
   const workAreaRef = useRef({ x: 0, y: 0, width: 1920, height: 1080 });
   const rectRef = useRef<Bounds>({ x: 0, y: 0, width: 64, height: 224 });
@@ -66,6 +70,28 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     };
   }, []);
 
+  // The collapsed pill's length isn't a fixed constant - it tracks whatever
+  // size the content (avatar + stat bars) actually renders at, so CSS
+  // tweaks to the collapsed view never need a matching magic-number update
+  // here.
+  useEffect(() => {
+    if (!isCollapsedView || isFirstRun) return;
+    const content = cardRef.current?.querySelector<HTMLElement>(".collapsed");
+    if (!content) return;
+
+    setMeasuredLength(null);
+    setMeasuredThickness(null);
+    const observer = new ResizeObserver(() => {
+      // offsetHeight/offsetWidth (border-box) - entry.contentRect excludes padding.
+      const length = isVerticalEdge(edge) ? content.offsetHeight : content.offsetWidth;
+      const thickness = isVerticalEdge(edge) ? content.offsetWidth : content.offsetHeight;
+      setMeasuredLength(Math.ceil(length));
+      setMeasuredThickness(Math.ceil(thickness));
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [isCollapsedView, isFirstRun, edge]);
+
   useEffect(() => {
     if (!ready) return;
     if (skipNextBoundsEffectRef.current) {
@@ -77,7 +103,13 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     const target = isFirstRun
       ? centeredFirstRunBounds(workAreaRef.current)
       : isCollapsedView
-        ? collapsedBounds(edge, offsetRef.current, workAreaRef.current)
+        ? collapsedBounds(
+            edge,
+            offsetRef.current,
+            workAreaRef.current,
+            measuredLength ?? undefined,
+            measuredThickness ?? undefined
+          )
         : expandedBounds(edge, offsetRef.current, workAreaRef.current);
 
     cancelSpringRef.current = animateSpring(
@@ -91,7 +123,7 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
       }
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, isCollapsedView, isFirstRun, edge]);
+  }, [ready, isCollapsedView, isFirstRun, edge, measuredLength, measuredThickness]);
 
   function centeredFirstRunBounds(workArea: { x: number; y: number; width: number; height: number }): Bounds {
     return {
@@ -203,7 +235,9 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
       onPointerUp={(e) => void handlePointerUp(e)}
       onPointerCancel={(e) => void handlePointerUp(e)}
     >
-      <div className="notch-card">{children}</div>
+      <div className="notch-card" ref={cardRef}>
+        {children}
+      </div>
     </div>
   );
 }

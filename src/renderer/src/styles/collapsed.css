@@ -1,6 +1,9 @@
 .collapsed {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -45,6 +48,16 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
+}
+
+[data-edge="left"] .collapsed-bars,
+[data-edge="right"] .collapsed-bars {
+  margin-bottom: 6px;
+}
+
+[data-edge="top"] .collapsed-bars,
+[data-edge="bottom"] .collapsed-bars {
+  margin-right: 6px;
 }
 
 .mini-bar {

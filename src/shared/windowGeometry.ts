@@ -41,15 +41,28 @@ function clampOffset(offset: number, workAreaLength: number, occupiedLength: num
   return Math.min(Math.max(offset, 0), Math.max(workAreaLength - occupiedLength, 0));
 }
 
-export function collapsedBounds(edge: DockEdge, offset: number, workArea: WorkAreaBounds): Bounds {
+/** `length` and `thickness` are the measured natural size of the pill's
+ * content along and across the docked edge; each falls back to its
+ * design-time estimate until a measurement is available (e.g. on the very
+ * first paint). */
+export function collapsedBounds(
+  edge: DockEdge,
+  offset: number,
+  workArea: WorkAreaBounds,
+  length?: number,
+  thickness?: number
+): Bounds {
+  const pillThickness = thickness ?? PILL_THICKNESS;
   if (isVerticalEdge(edge)) {
-    const y = workArea.y + clampOffset(offset, workArea.height, PILL_LENGTH);
-    const x = edge === "left" ? workArea.x : workArea.x + workArea.width - PILL_THICKNESS;
-    return { x, y, width: PILL_THICKNESS, height: PILL_LENGTH };
+    const pillLength = length ?? PILL_LENGTH;
+    const y = workArea.y + clampOffset(offset, workArea.height, pillLength);
+    const x = edge === "left" ? workArea.x : workArea.x + workArea.width - pillThickness;
+    return { x, y, width: pillThickness, height: pillLength };
   }
-  const x = workArea.x + clampOffset(offset, workArea.width, PILL_LENGTH_HORIZONTAL);
-  const y = edge === "top" ? workArea.y : workArea.y + workArea.height - PILL_THICKNESS;
-  return { x, y, width: PILL_LENGTH_HORIZONTAL, height: PILL_THICKNESS };
+  const pillLength = length ?? PILL_LENGTH_HORIZONTAL;
+  const x = workArea.x + clampOffset(offset, workArea.width, pillLength);
+  const y = edge === "top" ? workArea.y : workArea.y + workArea.height - pillThickness;
+  return { x, y, width: pillLength, height: pillThickness };
 }
 
 export function expandedBounds(edge: DockEdge, offset: number, workArea: WorkAreaBounds): Bounds {

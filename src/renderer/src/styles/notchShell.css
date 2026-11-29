@@ -47,26 +47,6 @@
   overflow: hidden;
 }
 
-/* Soft glow ring that appears while pressed - a "liquid" highlight instead of
-   a static border, in both the collapsed pill and the expanded panel. */
-.notch-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1px transparent, 0 0 0 0 transparent;
-  opacity: 0;
-  transition: opacity 0.35s cubic-bezier(0.23, 1, 0.32, 1);
-  pointer-events: none;
-}
-
-.notch-shell:active .notch-card::after {
-  box-shadow:
-    inset 0 0 0 1.5px rgba(255, 255, 255, 0.4),
-    0 0 18px 2px rgba(255, 255, 255, 0.12);
-  opacity: 1;
-}
-
 .view-surface {
   width: 100%;
   height: 100%;
