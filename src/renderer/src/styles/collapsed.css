@@ -12,6 +12,16 @@
   padding: 12px;
 }
 
+[data-edge="left"] .collapsed,
+[data-edge="right"] .collapsed {
+  padding: 9px;
+}
+
+[data-edge="bottom"] .collapsed,
+[data-edge="top"] .collapsed {
+  padding: 9px;
+}
+
 [data-edge="top"] .collapsed,
 [data-edge="bottom"] .collapsed {
   flex-direction: row;

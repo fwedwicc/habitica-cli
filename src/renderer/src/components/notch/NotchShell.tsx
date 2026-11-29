@@ -200,7 +200,18 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     const projectedOffset =
       offsetFromBounds(nextEdge, rect) + (nextEdge === "left" || nextEdge === "right" ? drag.vy : drag.vx) * MOMENTUM_PROJECTION;
 
-    const target = collapsedBounds(nextEdge, projectedOffset, workArea);
+    // Only reuse the current measurement if the new edge keeps the same
+    // orientation (length/thickness mean different axes otherwise) -
+    // collapsedBounds falls back to its design-time estimate when omitted,
+    // until the resize observer remeasures for the new edge.
+    const sameOrientation = isVerticalEdge(nextEdge) === isVerticalEdge(edge);
+    const target = collapsedBounds(
+      nextEdge,
+      projectedOffset,
+      workArea,
+      sameOrientation ? measuredLength ?? undefined : undefined,
+      sameOrientation ? measuredThickness ?? undefined : undefined
+    );
     const finalOffset = offsetFromBounds(nextEdge, target);
 
     cancelSpringRef.current?.();
