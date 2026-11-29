@@ -7,6 +7,7 @@ import {
   isVerticalEdge,
   nearestEdge,
   offsetFromBounds,
+  PILL_THICKNESS,
   toWindowBounds,
   type Bounds,
 } from "../../../../shared/windowGeometry.js";
@@ -30,6 +31,7 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
   const [measuredLength, setMeasuredLength] = useState<number | null>(null);
   const [measuredThickness, setMeasuredThickness] = useState<number | null>(null);
 
+  const shellRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const offsetRef = useRef(120);
   const workAreaRef = useRef({ x: 0, y: 0, width: 1920, height: 1080 });
@@ -53,10 +55,18 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
   // Position isn't set 1:1 from the pointer while dragging - the window
   // chases a target (the raw pointer position) with an underdamped spring,
   // so it lags and overshoots like a bubble on a leash instead of tracking
-  // the cursor exactly.
+  // the cursor exactly. Size chases a target too: while held, the bars are
+  // hidden (see collapsed.css [data-dragging]) so the window shrinks down to
+  // just the avatar instead of leaving dead space where they used to be.
   const draggingRef = useRef(false);
   const dragTargetRef = useRef({ x: 0, y: 0 });
-  const dragFollowRef = useRef({ x: { value: 0, velocity: 0 }, y: { value: 0, velocity: 0 } });
+  const dragSizeTargetRef = useRef({ width: 0, height: 0 });
+  const dragFollowRef = useRef({
+    x: { value: 0, velocity: 0 },
+    y: { value: 0, velocity: 0 },
+    width: { value: 0, velocity: 0 },
+    height: { value: 0, velocity: 0 },
+  });
   const followRafRef = useRef<number | null>(null);
   const followLastTimeRef = useRef(0);
 
@@ -64,25 +74,18 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     const dt = Math.min((now - followLastTimeRef.current) / 1000, 1 / 30);
     followLastTimeRef.current = now;
 
-    const resultX = step1D(
-      dragFollowRef.current.x.value,
-      dragFollowRef.current.x.velocity,
-      dragTargetRef.current.x,
-      SPRING_DRAG_FOLLOW,
-      dt
-    );
-    const resultY = step1D(
-      dragFollowRef.current.y.value,
-      dragFollowRef.current.y.velocity,
-      dragTargetRef.current.y,
-      SPRING_DRAG_FOLLOW,
-      dt
-    );
+    const follow = dragFollowRef.current;
+    const resultX = step1D(follow.x.value, follow.x.velocity, dragTargetRef.current.x, SPRING_DRAG_FOLLOW, dt);
+    const resultY = step1D(follow.y.value, follow.y.velocity, dragTargetRef.current.y, SPRING_DRAG_FOLLOW, dt);
+    const resultW = step1D(follow.width.value, follow.width.velocity, dragSizeTargetRef.current.width, SPRING_DRAG_FOLLOW, dt);
+    const resultH = step1D(follow.height.value, follow.height.velocity, dragSizeTargetRef.current.height, SPRING_DRAG_FOLLOW, dt);
     dragFollowRef.current = {
       x: { value: resultX.position, velocity: resultX.velocity },
       y: { value: resultY.position, velocity: resultY.velocity },
+      width: { value: resultW.position, velocity: resultW.velocity },
+      height: { value: resultH.position, velocity: resultH.velocity },
     };
-    rectRef.current = { ...rectRef.current, x: resultX.position, y: resultY.position };
+    rectRef.current = { x: resultX.position, y: resultY.position, width: resultW.position, height: resultH.position };
     const win = toWindowBounds(rectRef.current, edge);
     window.api.window.setBounds(win.x, win.y, win.width, win.height);
 
@@ -193,10 +196,18 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     cancelSpringRef.current?.();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     draggingRef.current = true;
+    shellRef.current?.setAttribute("data-dragging", "true");
     dragTargetRef.current = { x: rectRef.current.x, y: rectRef.current.y };
+    // Profile-only size while held: a square matching the thickness axis
+    // (avatar + padding), the same on every edge since the bars are what
+    // made the two axes differ.
+    const profile = measuredThickness ?? PILL_THICKNESS;
+    dragSizeTargetRef.current = { width: profile, height: profile };
     dragFollowRef.current = {
       x: { value: rectRef.current.x, velocity: 0 },
       y: { value: rectRef.current.y, velocity: 0 },
+      width: { value: rectRef.current.width, velocity: 0 },
+      height: { value: rectRef.current.height, velocity: 0 },
     };
     startDragLoops();
     const now = performance.now();
@@ -240,6 +251,7 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     const drag = dragRef.current;
     dragRef.current = null;
     draggingRef.current = false;
+    shellRef.current?.removeAttribute("data-dragging");
     if (followRafRef.current != null) {
       cancelAnimationFrame(followRafRef.current);
       followRafRef.current = null;
@@ -300,6 +312,7 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
   return (
     <div
       className="notch-shell"
+      ref={shellRef}
       data-edge={edge}
       data-expanded={!isCollapsedView && !isFirstRun}
       data-firstrun={isFirstRun}
