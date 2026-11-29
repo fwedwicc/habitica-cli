@@ -7,6 +7,8 @@ import {
   isVerticalEdge,
   nearestEdge,
   offsetFromBounds,
+  PILL_LENGTH,
+  PILL_LENGTH_HORIZONTAL,
   PILL_THICKNESS,
   toWindowBounds,
   type Bounds,
@@ -55,9 +57,10 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
   // Position isn't set 1:1 from the pointer while dragging - the window
   // chases a target (the raw pointer position) with an underdamped spring,
   // so it lags and overshoots like a bubble on a leash instead of tracking
-  // the cursor exactly. Size chases a target too: while held, the bars are
-  // hidden (see collapsed.css [data-dragging]) so the window shrinks down to
-  // just the avatar instead of leaving dead space where they used to be.
+  // the cursor exactly. Size chases a target too: while held, the window
+  // shrinks down to just the avatar (applyBarsVisibility fades/slides the
+  // bars out in lockstep) instead of leaving dead space where they used to
+  // be.
   const draggingRef = useRef(false);
   const dragTargetRef = useRef({ x: 0, y: 0 });
   const dragSizeTargetRef = useRef({ width: 0, height: 0 });
@@ -69,6 +72,35 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
   });
   const followRafRef = useRef<number | null>(null);
   const followLastTimeRef = useRef(0);
+  const reducedMotionRef = useRef(false);
+
+  useEffect(() => {
+    reducedMotionRef.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }, []);
+
+  // Keyed directly off the window's actual current size (not an independent
+  // CSS-timed transition) so the bars are never visibly clipped mid-fade by
+  // a window that shrank/grew at a different rate - both the hold-phase
+  // shrink (stepFollow) and the release-phase snap (animateSpring) call this
+  // every frame with whatever rect they just produced.
+  function applyBarsVisibility(rect: Bounds, forEdge: DockEdge = edge, length?: number, thickness?: number) {
+    const bars = cardRef.current?.querySelector<HTMLElement>(".collapsed-bars");
+    if (!bars) return;
+
+    const vertical = isVerticalEdge(forEdge);
+    const full = length ?? measuredLength ?? (vertical ? PILL_LENGTH : PILL_LENGTH_HORIZONTAL);
+    const profile = thickness ?? measuredThickness ?? PILL_THICKNESS;
+    const current = vertical ? rect.height : rect.width;
+    const progress = full === profile ? 0 : Math.min(1, Math.max(0, (full - current) / (full - profile)));
+
+    bars.style.opacity = String(1 - progress);
+    bars.style.transform =
+      progress < 0.001 || reducedMotionRef.current
+        ? ""
+        : vertical
+          ? `translateY(${progress * 14}px)`
+          : `translateX(${progress * 14}px)`;
+  }
 
   function stepFollow(now: number) {
     const dt = Math.min((now - followLastTimeRef.current) / 1000, 1 / 30);
@@ -86,6 +118,7 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
       height: { value: resultH.position, velocity: resultH.velocity },
     };
     rectRef.current = { x: resultX.position, y: resultY.position, width: resultW.position, height: resultH.position };
+    applyBarsVisibility(rectRef.current);
     const win = toWindowBounds(rectRef.current, edge);
     window.api.window.setBounds(win.x, win.y, win.width, win.height);
 
@@ -156,6 +189,16 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
       return;
     }
     cancelSpringRef.current?.();
+    // Safety net: if this fires while a release-snap is still settling (e.g.
+    // the view was expanded before data-dragging's own onComplete ran),
+    // don't leave the drag-only anchor-pin/bar-hide CSS - or a bars
+    // opacity/transform left mid-fade by an interrupted spring - stuck on.
+    shellRef.current?.removeAttribute("data-dragging");
+    const bars = cardRef.current?.querySelector<HTMLElement>(".collapsed-bars");
+    if (bars) {
+      bars.style.opacity = "";
+      bars.style.transform = "";
+    }
 
     const target = isFirstRun
       ? centeredFirstRunBounds(workAreaRef.current)
@@ -196,13 +239,11 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     cancelSpringRef.current?.();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     draggingRef.current = true;
-    shellRef.current?.setAttribute("data-dragging", "true");
     dragTargetRef.current = { x: rectRef.current.x, y: rectRef.current.y };
-    // Profile-only size while held: a square matching the thickness axis
-    // (avatar + padding), the same on every edge since the bars are what
-    // made the two axes differ.
-    const profile = measuredThickness ?? PILL_THICKNESS;
-    dragSizeTargetRef.current = { width: profile, height: profile };
+    // No shrink yet - a plain click shouldn't visibly do anything. The
+    // profile-only shrink only kicks in once handlePointerMove confirms this
+    // is an actual drag (past CLICK_THRESHOLD_PX).
+    dragSizeTargetRef.current = { width: rectRef.current.width, height: rectRef.current.height };
     dragFollowRef.current = {
       x: { value: rectRef.current.x, velocity: 0 },
       y: { value: rectRef.current.y, velocity: 0 },
@@ -232,7 +273,15 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
 
     const deltaX = e.screenX - drag.startScreenX;
     const deltaY = e.screenY - drag.startScreenY;
-    if (Math.abs(deltaX) + Math.abs(deltaY) > CLICK_THRESHOLD_PX) drag.moved = true;
+    if (!drag.moved && Math.abs(deltaX) + Math.abs(deltaY) > CLICK_THRESHOLD_PX) {
+      drag.moved = true;
+      shellRef.current?.setAttribute("data-dragging", "true");
+      // Profile-only size while held: a square matching the thickness axis
+      // (avatar + padding), the same on every edge since the bars are what
+      // made the two axes differ.
+      const profile = measuredThickness ?? PILL_THICKNESS;
+      dragSizeTargetRef.current = { width: profile, height: profile };
+    }
 
     const now = performance.now();
     const dt = Math.max((now - drag.lastTime) / 1000, 1 / 240);
@@ -251,14 +300,17 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     const drag = dragRef.current;
     dragRef.current = null;
     draggingRef.current = false;
-    shellRef.current?.removeAttribute("data-dragging");
     if (followRafRef.current != null) {
       cancelAnimationFrame(followRafRef.current);
       followRafRef.current = null;
     }
-    if (!drag) return;
+    if (!drag) {
+      shellRef.current?.removeAttribute("data-dragging");
+      return;
+    }
 
     if (!drag.moved) {
+      shellRef.current?.removeAttribute("data-dragging");
       onTap?.();
       return;
     }
@@ -295,10 +347,17 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
       SPRING_MOMENTUM,
       (value) => {
         rectRef.current = value;
+        applyBarsVisibility(
+          value,
+          nextEdge,
+          sameOrientation ? measuredLength ?? undefined : undefined,
+          sameOrientation ? measuredThickness ?? undefined : undefined
+        );
         const win = toWindowBounds(value, nextEdge);
         window.api.window.setBounds(win.x, win.y, win.width, win.height);
       },
-      { x: drag.vx, y: drag.vy }
+      { x: drag.vx, y: drag.vy },
+      () => shellRef.current?.removeAttribute("data-dragging")
     );
 
     offsetRef.current = finalOffset;
