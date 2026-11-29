@@ -71,7 +71,7 @@
 }
 
 .mini-bar {
-  width: 36px;
+  width: 30px;
   height: 4px;
   background: var(--surface-raised);
   border-radius: 999px;

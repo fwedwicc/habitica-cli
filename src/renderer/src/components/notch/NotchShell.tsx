@@ -10,7 +10,7 @@ import {
   toWindowBounds,
   type Bounds,
 } from "../../../../shared/windowGeometry.js";
-import { animateSpring, SPRING_DELIBERATE, SPRING_MOMENTUM } from "../../lib/springTween.js";
+import { animateSpring, step1D, SPRING_DELIBERATE, SPRING_DRAG_FOLLOW, SPRING_MOMENTUM } from "../../lib/springTween.js";
 import "../../styles/notchShell.css";
 
 const FIRST_RUN_BOUNDS: Bounds = { x: 0, y: 0, width: 380, height: 430 };
@@ -49,6 +49,60 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     moved: boolean;
     pointerId: number;
   } | null>(null);
+
+  // Position isn't set 1:1 from the pointer while dragging - the window
+  // chases a target (the raw pointer position) with an underdamped spring,
+  // so it lags and overshoots like a bubble on a leash instead of tracking
+  // the cursor exactly.
+  const draggingRef = useRef(false);
+  const dragTargetRef = useRef({ x: 0, y: 0 });
+  const dragFollowRef = useRef({ x: { value: 0, velocity: 0 }, y: { value: 0, velocity: 0 } });
+  const followRafRef = useRef<number | null>(null);
+  const followLastTimeRef = useRef(0);
+
+  function stepFollow(now: number) {
+    const dt = Math.min((now - followLastTimeRef.current) / 1000, 1 / 30);
+    followLastTimeRef.current = now;
+
+    const resultX = step1D(
+      dragFollowRef.current.x.value,
+      dragFollowRef.current.x.velocity,
+      dragTargetRef.current.x,
+      SPRING_DRAG_FOLLOW,
+      dt
+    );
+    const resultY = step1D(
+      dragFollowRef.current.y.value,
+      dragFollowRef.current.y.velocity,
+      dragTargetRef.current.y,
+      SPRING_DRAG_FOLLOW,
+      dt
+    );
+    dragFollowRef.current = {
+      x: { value: resultX.position, velocity: resultX.velocity },
+      y: { value: resultY.position, velocity: resultY.velocity },
+    };
+    rectRef.current = { ...rectRef.current, x: resultX.position, y: resultY.position };
+    const win = toWindowBounds(rectRef.current, edge);
+    window.api.window.setBounds(win.x, win.y, win.width, win.height);
+
+    if (!draggingRef.current) {
+      followRafRef.current = null;
+      return;
+    }
+    followRafRef.current = requestAnimationFrame(stepFollow);
+  }
+
+  function startDragLoops() {
+    followLastTimeRef.current = performance.now();
+    if (followRafRef.current == null) followRafRef.current = requestAnimationFrame(stepFollow);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (followRafRef.current != null) cancelAnimationFrame(followRafRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -138,6 +192,13 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     if (!isCollapsedView || isFirstRun) return;
     cancelSpringRef.current?.();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    draggingRef.current = true;
+    dragTargetRef.current = { x: rectRef.current.x, y: rectRef.current.y };
+    dragFollowRef.current = {
+      x: { value: rectRef.current.x, velocity: 0 },
+      y: { value: rectRef.current.y, velocity: 0 },
+    };
+    startDragLoops();
     const now = performance.now();
     dragRef.current = {
       startScreenX: e.screenX,
@@ -170,18 +231,19 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     drag.lastScreenY = e.screenY;
     drag.lastTime = now;
 
-    const nextX = drag.startRectX + deltaX;
-    const nextY = drag.startRectY + deltaY;
-    rectRef.current = { ...rectRef.current, x: nextX, y: nextY };
-    // Re-assert the full bounds (not just position) every move so the window
-    // can never drift to an unintended size while being dragged.
-    const win = toWindowBounds(rectRef.current, edge);
-    window.api.window.setBounds(win.x, win.y, win.width, win.height);
+    // The actual window position doesn't jump here - it's just the target
+    // the follow spring (stepFollow) chases every frame.
+    dragTargetRef.current = { x: drag.startRectX + deltaX, y: drag.startRectY + deltaY };
   }
 
   async function handlePointerUp(e: PointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
     dragRef.current = null;
+    draggingRef.current = false;
+    if (followRafRef.current != null) {
+      cancelAnimationFrame(followRafRef.current);
+      followRafRef.current = null;
+    }
     if (!drag) return;
 
     if (!drag.moved) {

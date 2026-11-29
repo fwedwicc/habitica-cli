@@ -10,6 +10,11 @@ export const SPRING_DELIBERATE: SpringConfig = { stiffness: 420, damping: 42 };
 /** Looser, bouncier spring for momentum-driven motion (drag release / edge snap). */
 export const SPRING_MOMENTUM: SpringConfig = { stiffness: 300, damping: 26 };
 
+/** Loose, underdamped spring the pill's position chases the pointer with while
+ * held - this is what makes it lag and bounce behind the cursor instead of
+ * tracking it 1:1, like a jelly bubble on a leash. */
+export const SPRING_DRAG_FOLLOW: SpringConfig = { stiffness: 220, damping: 20 };
+
 export interface Rect4 {
   x: number;
   y: number;
@@ -19,7 +24,7 @@ export interface Rect4 {
 
 const AXES = ["x", "y", "width", "height"] as const;
 
-function step1D(position: number, velocity: number, target: number, config: SpringConfig, dt: number) {
+export function step1D(position: number, velocity: number, target: number, config: SpringConfig, dt: number) {
   const mass = config.mass ?? 1;
   const displacement = position - target;
   const acceleration = (-config.stiffness * displacement - config.damping * velocity) / mass;
