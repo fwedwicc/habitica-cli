@@ -27,24 +27,14 @@
   flex-direction: row;
 }
 
-/* The bars are only visually hidden while dragging (transform/opacity below),
-   not removed from layout, so .collapsed stays its full content size even
-   though the window shrinks to a small profile square around the avatar.
-   margin:auto can't center an oversized box into a smaller one without
-   clipping both ends symmetrically, which crops the avatar itself - pin the
-   box to the edge the avatar already sits at instead, so only the now-hidden
-   bars (past the window's edge) get clipped. */
-[data-edge="left"][data-dragging="true"] .collapsed,
-[data-edge="right"][data-dragging="true"] .collapsed {
-  top: 0;
-  bottom: auto;
-}
-
-[data-edge="top"][data-dragging="true"] .collapsed,
-[data-edge="bottom"][data-dragging="true"] .collapsed {
-  left: 0;
-  right: auto;
-}
+/* The bars are only visually hidden while dragging (transform/opacity set
+   by NotchShell's applyBarsVisibility), not removed from layout, so
+   .collapsed stays its full content size even though the window shrinks to
+   a small profile square around the avatar. margin:auto would otherwise
+   center that now-oversized box by clipping it evenly off both ends,
+   cropping into the avatar - NotchShell counters that continuously with an
+   inline transform (see applyBarsVisibility) instead of a CSS breakpoint,
+   so the avatar's position never has a discrete jump to make. */
 
 .collapsed-spinner {
   width: 18px;

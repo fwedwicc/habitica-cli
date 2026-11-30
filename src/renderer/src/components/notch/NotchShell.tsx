@@ -10,6 +10,7 @@ import {
   PILL_LENGTH,
   PILL_LENGTH_HORIZONTAL,
   PILL_THICKNESS,
+  SHADOW_MARGIN,
   toWindowBounds,
   type Bounds,
 } from "../../../../shared/windowGeometry.js";
@@ -85,7 +86,7 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
   // every frame with whatever rect they just produced.
   function applyBarsVisibility(rect: Bounds, forEdge: DockEdge = edge, length?: number, thickness?: number) {
     const bars = cardRef.current?.querySelector<HTMLElement>(".collapsed-bars");
-    if (!bars) return;
+    const collapsed = cardRef.current?.querySelector<HTMLElement>(".collapsed");
 
     const vertical = isVerticalEdge(forEdge);
     const full = length ?? measuredLength ?? (vertical ? PILL_LENGTH : PILL_LENGTH_HORIZONTAL);
@@ -93,13 +94,62 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     const current = vertical ? rect.height : rect.width;
     const progress = full === profile ? 0 : Math.min(1, Math.max(0, (full - current) / (full - profile)));
 
-    bars.style.opacity = String(1 - progress);
-    bars.style.transform =
-      progress < 0.001 || reducedMotionRef.current
-        ? ""
-        : vertical
-          ? `translateY(${progress * 14}px)`
-          : `translateX(${progress * 14}px)`;
+    // .collapsed is centered (inset:0 + margin:auto) at its full natural
+    // size; once the window shrinks below that, auto-margin centers the
+    // now-oversized box by clipping it evenly off both ends, which crops
+    // into the avatar itself and - since this tracks window size exactly,
+    // not a fixed/attribute-driven breakpoint - would otherwise pop the
+    // instant some discrete state flipped. Counter it continuously instead:
+    // push the box back by half the overflow, the same amount auto-margin
+    // pulled it in, so the avatar's top (or left) edge never moves at all.
+    if (collapsed) {
+      const overflow = Math.max(0, full - current) / 2;
+      collapsed.style.transform =
+        overflow < 0.5 ? "" : vertical ? `translateY(${overflow}px)` : `translateX(${overflow}px)`;
+    }
+
+    if (bars) {
+      bars.style.opacity = String(1 - progress);
+      bars.style.transform =
+        progress < 0.001 || reducedMotionRef.current
+          ? ""
+          : vertical
+            ? `translateY(${progress * 14}px)`
+            : `translateX(${progress * 14}px)`;
+    }
+  }
+
+  // Mid-drag the pill isn't flush against any screen edge (or is only
+  // momentarily, right as a drag/settle starts or finishes). Rather than a
+  // discrete switch between the docked (flush-side-zeroed) and uniform
+  // margin schemes - which pops the window size the instant it flips -
+  // shrink/grow the flush side's inset continuously with its *actual*
+  // distance from that edge. At distance 0 (truly flush: before a drag has
+  // moved it, or once a release-snap has settled on it) this is numerically
+  // identical to the docked scheme, so there's never a discontinuity
+  // between the two, and the .notch-shell padding is driven inline every
+  // frame from these same numbers instead of a CSS class that can only
+  // follow in a separate, unsynced step.
+  function applyDragBounds(rect: Bounds, forEdge: DockEdge, workArea: { x: number; y: number; width: number; height: number }) {
+    const distance =
+      forEdge === "left"
+        ? rect.x - workArea.x
+        : forEdge === "right"
+          ? workArea.x + workArea.width - (rect.x + rect.width)
+          : forEdge === "top"
+            ? rect.y - workArea.y
+            : workArea.y + workArea.height - (rect.y + rect.height);
+    const flush = Math.min(Math.max(distance, 0), SHADOW_MARGIN);
+
+    const left = forEdge === "left" ? flush : SHADOW_MARGIN;
+    const top = forEdge === "top" ? flush : SHADOW_MARGIN;
+    const right = forEdge === "right" ? flush : SHADOW_MARGIN;
+    const bottom = forEdge === "bottom" ? flush : SHADOW_MARGIN;
+
+    window.api.window.setBounds(rect.x - left, rect.y - top, rect.width + left + right, rect.height + top + bottom);
+    if (shellRef.current) {
+      shellRef.current.style.padding = `${top}px ${right}px ${bottom}px ${left}px`;
+    }
   }
 
   function stepFollow(now: number) {
@@ -119,8 +169,7 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     };
     rectRef.current = { x: resultX.position, y: resultY.position, width: resultW.position, height: resultH.position };
     applyBarsVisibility(rectRef.current);
-    const win = toWindowBounds(rectRef.current, edge);
-    window.api.window.setBounds(win.x, win.y, win.width, win.height);
+    applyDragBounds(rectRef.current, edge, workAreaRef.current);
 
     if (!draggingRef.current) {
       followRafRef.current = null;
@@ -191,14 +240,17 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     cancelSpringRef.current?.();
     // Safety net: if this fires while a release-snap is still settling (e.g.
     // the view was expanded before data-dragging's own onComplete ran),
-    // don't leave the drag-only anchor-pin/bar-hide CSS - or a bars
-    // opacity/transform left mid-fade by an interrupted spring - stuck on.
+    // don't leave the drag-only padding/bar-hide/overflow-compensation - any
+    // of it left mid-fade by an interrupted spring - stuck on.
     shellRef.current?.removeAttribute("data-dragging");
+    if (shellRef.current) shellRef.current.style.padding = "";
     const bars = cardRef.current?.querySelector<HTMLElement>(".collapsed-bars");
     if (bars) {
       bars.style.opacity = "";
       bars.style.transform = "";
     }
+    const collapsed = cardRef.current?.querySelector<HTMLElement>(".collapsed");
+    if (collapsed) collapsed.style.transform = "";
 
     const target = isFirstRun
       ? centeredFirstRunBounds(workAreaRef.current)
@@ -353,11 +405,13 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
           sameOrientation ? measuredLength ?? undefined : undefined,
           sameOrientation ? measuredThickness ?? undefined : undefined
         );
-        const win = toWindowBounds(value, nextEdge);
-        window.api.window.setBounds(win.x, win.y, win.width, win.height);
+        applyDragBounds(value, nextEdge, workArea);
       },
       { x: drag.vx, y: drag.vy },
-      () => shellRef.current?.removeAttribute("data-dragging")
+      () => {
+        if (shellRef.current) shellRef.current.style.padding = "";
+        shellRef.current?.removeAttribute("data-dragging");
+      }
     );
 
     offsetRef.current = finalOffset;

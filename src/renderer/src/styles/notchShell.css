@@ -35,6 +35,11 @@
   padding: 22px;
 }
 
+/* Mid-drag (data-dragging), NotchShell drives this padding inline every
+   frame (applyDragBounds) instead of a fixed value here - it needs to
+   track the pill's continuously-changing distance from whichever edge it
+   started docked against, not a single constant. */
+
 .notch-card {
   width: 100%;
   height: 100%;
