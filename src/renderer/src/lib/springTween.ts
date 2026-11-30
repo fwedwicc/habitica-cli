@@ -15,6 +15,10 @@ export const SPRING_MOMENTUM: SpringConfig = { stiffness: 300, damping: 26 };
  * tracking it 1:1, like a jelly bubble on a leash. */
 export const SPRING_DRAG_FOLLOW: SpringConfig = { stiffness: 220, damping: 20 };
 
+/** Mildly underdamped spring for the tab-bar active-pill indicator - a touch
+ * of overshoot so the slide feels alive without turning into a bounce. */
+export const SPRING_TAB_PILL: SpringConfig = { stiffness: 380, damping: 32 };
+
 export interface Rect4 {
   x: number;
   y: number;

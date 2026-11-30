@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { classMeta } from "../../icons/ClassIcon.js";
 import { HabiticaAvatar } from "../HabiticaAvatar.js";
@@ -10,6 +10,7 @@ import { DailiesPanel } from "../panels/DailiesPanel.js";
 import { TodosPanel } from "../panels/TodosPanel.js";
 import { RewardsPanel } from "../panels/RewardsPanel.js";
 import type { Character } from "../../../../shared/domain/models.js";
+import { animateSpring, SPRING_TAB_PILL } from "../../lib/springTween.js";
 import "../../styles/expandChoice.css";
 
 interface TasksViewProps {
@@ -46,9 +47,52 @@ export function TasksView({ character, onOpenSettings, onCollapse }: TasksViewPr
   const reduceMotion = useReducedMotion();
   const slideVariants = buildSlideVariants(reduceMotion ? 0 : SLIDE_DISTANCE);
 
+  const pillRef = useRef<HTMLSpanElement>(null);
+  const tabButtonRefs = useRef<Partial<Record<TabKey, HTMLButtonElement>>>({});
+  const pillCancelRef = useRef<(() => void) | null>(null);
+  const pillStateRef = useRef({ x: 0, width: 0 });
+
+  function movePill(key: TabKey, animate: boolean) {
+    const node = tabButtonRefs.current[key];
+    const pill = pillRef.current;
+    if (!node || !pill) return;
+    const target = { x: node.offsetLeft, width: node.offsetWidth };
+
+    pillCancelRef.current?.();
+
+    if (!animate || reduceMotion) {
+      pillStateRef.current = target;
+      pill.style.transform = `translateX(${target.x}px)`;
+      pill.style.width = `${target.width}px`;
+      return;
+    }
+
+    pillCancelRef.current = animateSpring(
+      { x: pillStateRef.current.x, y: 0, width: pillStateRef.current.width, height: 0 },
+      { x: target.x, y: 0, width: target.width, height: 0 },
+      SPRING_TAB_PILL,
+      (value) => {
+        pillStateRef.current = { x: value.x, width: value.width };
+        pill.style.transform = `translateX(${value.x}px)`;
+        pill.style.width = `${value.width}px`;
+      }
+    );
+  }
+
+  useLayoutEffect(() => {
+    movePill(tab, false);
+  }, []);
+
+  useEffect(() => {
+    const handleResize = () => movePill(tab, false);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [tab]);
+
   function selectTab(next: TabKey) {
     directionRef.current = TAB_ORDER.indexOf(next) > TAB_ORDER.indexOf(tab) ? 1 : -1;
     setTab(next);
+    movePill(next, true);
   }
 
   return (
@@ -93,9 +137,13 @@ export function TasksView({ character, onOpenSettings, onCollapse }: TasksViewPr
       </div>
 
       <div className="tab-bar">
+        <span className="tab-pill" ref={pillRef} aria-hidden="true" />
         {TABS.map((t) => (
           <button
             key={t.key}
+            ref={(node) => {
+              if (node) tabButtonRefs.current[t.key] = node;
+            }}
             className={`tab-button${tab === t.key ? " tab-button--active" : ""}`}
             onClick={() => selectTab(t.key)}
           >

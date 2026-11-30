@@ -123,6 +123,7 @@
 }
 
 .tab-bar {
+  position: relative;
   display: flex;
   gap: 4px;
   background: var(--surface-raised);
@@ -130,7 +131,26 @@
   padding: 4px;
 }
 
+/* Position/width are written per-frame by TasksView's spring (SPRING_TAB_PILL
+   in springTween.ts), not a CSS transition - that lets the slide carry
+   velocity through a rapid re-click instead of restarting from zero. */
+.tab-pill {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  bottom: 4px;
+  width: 0;
+  transform: translateX(0);
+  background: var(--surface-raised-hover);
+  border-radius: 9px;
+  z-index: 0;
+  pointer-events: none;
+  will-change: transform, width;
+}
+
 .tab-button {
+  position: relative;
+  z-index: 1;
   flex: 1;
   display: flex;
   align-items: center;
@@ -141,7 +161,7 @@
   color: var(--ink-dim);
   padding: 7px 4px;
   border-radius: 9px;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: color 0.15s ease;
 }
 
 .tab-button-glyph {
@@ -153,7 +173,6 @@
 }
 
 .tab-button--active {
-  background: var(--surface-raised-hover);
   color: var(--ink);
 }
 
