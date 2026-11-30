@@ -6,15 +6,12 @@ interface FirstRunSetupProps {
 }
 
 export function FirstRunSetup({ onReady }: FirstRunSetupProps) {
-  const [userId, setUserId] = useState("");
-  const [apiToken, setApiToken] = useState("");
   const [status, setStatus] = useState<"idle" | "checking" | "error">("idle");
   const [message, setMessage] = useState("");
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function connect() {
     setStatus("checking");
-    const result = await window.api.credentials.save(userId, apiToken);
+    const result = await window.api.credentials.saveFromEnv();
     if (result.ok) {
       onReady();
     } else {
@@ -27,33 +24,17 @@ export function FirstRunSetup({ onReady }: FirstRunSetupProps) {
     <div className="first-run">
       <h1>Connect Habitica</h1>
       <p className="first-run-sub">
-        Paste your User ID and API Token from{" "}
-        <button
-          type="button"
-          className="link"
-          onClick={() => window.api.app.openHabiticaSettings()}
-        >
-          habitica.com/user/settings/api
-        </button>
+        Using a fixed account for testing - no login form yet.
       </p>
-      <form onSubmit={submit}>
-        <label>
-          User ID
-          <input value={userId} onChange={(e) => setUserId(e.target.value)} autoFocus />
-        </label>
-        <label>
-          API Token
-          <input
-            type="password"
-            value={apiToken}
-            onChange={(e) => setApiToken(e.target.value)}
-          />
-        </label>
-        {status === "error" && <div className="first-run-error">{message}</div>}
-        <button type="submit" className="primary" disabled={status === "checking"}>
-          {status === "checking" ? "Verifying…" : "Connect"}
-        </button>
-      </form>
+      {status === "error" && <div className="first-run-error">{message}</div>}
+      <button type="button" className="primary" onClick={() => void connect()} disabled={status === "checking"}>
+        {status === "checking" ? "Verifying…" : "Let's go"}
+      </button>
+      <p className="first-run-note">
+        This build always signs in with one hardcoded User ID/API Token (from
+        a local .env, never committed) while the app is still just for me.
+        A real login form will replace this later.
+      </p>
     </div>
   );
 }

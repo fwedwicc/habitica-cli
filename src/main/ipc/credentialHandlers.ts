@@ -16,6 +16,17 @@ export function registerCredentialHandlers(win: BrowserWindow, pollIntervalMs: n
     return result;
   });
 
+  ipcMain.handle(IpcChannel.CredentialsSaveFromEnv, async () => {
+    const result = await habiticaManager.verifyAndSave(
+      process.env.HABITICA_USER_ID ?? "",
+      process.env.HABITICA_API_TOKEN ?? ""
+    );
+    if (result.ok) {
+      startHabiticaPolling(win, pollIntervalMs);
+    }
+    return result;
+  });
+
   ipcMain.handle(IpcChannel.CredentialsClear, async () => {
     habiticaManager.clear();
   });

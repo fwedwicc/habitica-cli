@@ -11,6 +11,7 @@ export const IpcChannel = {
 
   CredentialsHasStored: "credentials:has-stored",
   CredentialsSave: "credentials:save",
+  CredentialsSaveFromEnv: "credentials:save-from-env",
   CredentialsClear: "credentials:clear",
 
   SettingsGet: "settings:get",
@@ -73,6 +74,9 @@ export interface HabiticaApi {
 export interface CredentialsApi {
   hasStored(): Promise<boolean>;
   save(userId: string, apiToken: string): Promise<CredentialsResult>;
+  /** Fixed dev login - verifies and saves the HABITICA_USER_ID/HABITICA_API_TOKEN
+   * already sitting in the main process's .env, no typing required. */
+  saveFromEnv(): Promise<CredentialsResult>;
   clear(): Promise<void>;
 }
 

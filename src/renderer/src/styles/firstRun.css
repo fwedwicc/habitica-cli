@@ -69,6 +69,13 @@
   line-height: 1.4;
 }
 
+.first-run-note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-faint);
+}
+
 .first-run .primary {
   margin-top: 4px;
   background: var(--accent-mp);

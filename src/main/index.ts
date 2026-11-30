@@ -7,6 +7,9 @@ import { registerCredentialHandlers } from "./ipc/credentialHandlers.js";
 import { registerSettingsHandlers } from "./ipc/settingsHandlers.js";
 import { registerWindowHandlers } from "./ipc/windowHandlers.js";
 import { habiticaManager } from "./habiticaManager.js";
+import { loadDevEnvCredentials } from "./devEnvCredentials.js";
+
+loadDevEnvCredentials(join(app.getAppPath(), ".env"));
 
 let mainWindow: BrowserWindow | null = null;
 

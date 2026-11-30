@@ -45,6 +45,7 @@ const credentials: CredentialsApi = {
   hasStored: () => ipcRenderer.invoke(IpcChannel.CredentialsHasStored) as Promise<boolean>,
   save: (userId: string, apiToken: string) =>
     ipcRenderer.invoke(IpcChannel.CredentialsSave, userId, apiToken) as Promise<CredentialsResult>,
+  saveFromEnv: () => ipcRenderer.invoke(IpcChannel.CredentialsSaveFromEnv) as Promise<CredentialsResult>,
   clear: () => ipcRenderer.invoke(IpcChannel.CredentialsClear) as Promise<void>,
 };
 
