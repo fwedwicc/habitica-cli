@@ -14,12 +14,12 @@
 
 [data-edge="left"] .collapsed,
 [data-edge="right"] .collapsed {
-  padding: 9px;
+  padding: 4px 4px 4px 4px;
 }
 
 [data-edge="bottom"] .collapsed,
 [data-edge="top"] .collapsed {
-  padding: 9px;
+  padding: 4px 4px 4px 4px;
 }
 
 [data-edge="top"] .collapsed,
