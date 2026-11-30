@@ -74,6 +74,14 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
   const followRafRef = useRef<number | null>(null);
   const followLastTimeRef = useRef(0);
   const reducedMotionRef = useRef(false);
+  // The avatar's offset from the card's top-left at rest (no shrink yet) -
+  // re-measured fresh at the start of every drag so it's correct for
+  // whatever edge/orientation is current. Whatever CSS does internally to
+  // .collapsed's box model as the card shrinks, this is what every later
+  // frame pins the avatar back to, instead of a formula that has to predict
+  // that behavior (fit-content's sizing under a shrinking absolutely
+  // positioned ancestor turned out not to match the naive model).
+  const collapsedRestOffsetRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     reducedMotionRef.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -95,17 +103,27 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     const progress = full === profile ? 0 : Math.min(1, Math.max(0, (full - current) / (full - profile)));
 
     // .collapsed is centered (inset:0 + margin:auto) at its full natural
-    // size; once the window shrinks below that, auto-margin centers the
-    // now-oversized box by clipping it evenly off both ends, which crops
-    // into the avatar itself and - since this tracks window size exactly,
-    // not a fixed/attribute-driven breakpoint - would otherwise pop the
-    // instant some discrete state flipped. Counter it continuously instead:
-    // push the box back by half the overflow, the same amount auto-margin
-    // pulled it in, so the avatar's top (or left) edge never moves at all.
-    if (collapsed) {
-      const overflow = Math.max(0, full - current) / 2;
-      collapsed.style.transform =
-        overflow < 0.5 ? "" : vertical ? `translateY(${overflow}px)` : `translateX(${overflow}px)`;
+    // size; once the window shrinks below that, the box no longer sits
+    // where it used to relative to the card, which (since this tracks
+    // window size exactly, not a fixed/attribute-driven breakpoint) would
+    // otherwise pop the instant some discrete state flipped. Counter it
+    // continuously instead: pin it back to its measured resting offset from
+    // the card's top-left, measured fresh (never a predicted formula) so
+    // it's right regardless of exactly how the browser reflows the box
+    // under a shrinking ancestor.
+    if (collapsed && cardRef.current) {
+      const card = cardRef.current;
+      collapsed.style.transform = "";
+      const collapsedBox = collapsed.getBoundingClientRect();
+      const cardBox = card.getBoundingClientRect();
+      const natural = { x: collapsedBox.left - cardBox.left, y: collapsedBox.top - cardBox.top };
+      if (!collapsedRestOffsetRef.current) collapsedRestOffsetRef.current = natural;
+      const rest = collapsedRestOffsetRef.current;
+      const dx = rest.x - natural.x;
+      const dy = rest.y - natural.y;
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+        collapsed.style.transform = `translate(${dx}px, ${dy}px)`;
+      }
     }
 
     if (bars) {
@@ -251,6 +269,7 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     }
     const collapsed = cardRef.current?.querySelector<HTMLElement>(".collapsed");
     if (collapsed) collapsed.style.transform = "";
+    collapsedRestOffsetRef.current = null;
 
     const target = isFirstRun
       ? centeredFirstRunBounds(workAreaRef.current)
@@ -291,6 +310,7 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     cancelSpringRef.current?.();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     draggingRef.current = true;
+    collapsedRestOffsetRef.current = null;
     dragTargetRef.current = { x: rectRef.current.x, y: rectRef.current.y };
     // No shrink yet - a plain click shouldn't visibly do anything. The
     // profile-only shrink only kicks in once handlePointerMove confirms this
@@ -383,6 +403,7 @@ export function NotchShell({ isCollapsedView, isFirstRun, onTap, children }: Not
     // collapsedBounds falls back to its design-time estimate when omitted,
     // until the resize observer remeasures for the new edge.
     const sameOrientation = isVerticalEdge(nextEdge) === isVerticalEdge(edge);
+    if (!sameOrientation) collapsedRestOffsetRef.current = null;
     const target = collapsedBounds(
       nextEdge,
       projectedOffset,
