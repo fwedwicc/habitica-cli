@@ -75,16 +75,22 @@
     inset: 0;
   }
 
-  .collapsed-badge {
-    position: absolute;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
+  /* Shared placeholder-avatar fill - same gradient recipe wherever an
+     avatar is shown (idle badge, expanded portrait, ...) so they all read
+     as one consistent character, not a different placeholder per spot. */
+  .avatar-gradient {
     background:
       radial-gradient(circle at 30% 25%, rgba(255,255,255,0.35), transparent 45%),
       conic-gradient(from 210deg, #ff8a65, #ffd166, #8ac926, #5ac8fa, #8c7bff, #ff8a65);
     border: 2px solid color-mix(in srgb, var(--class-color) 55%, transparent);
     box-shadow: inset 0 0 0 2px rgba(0,0,0,0.3);
+  }
+
+  .collapsed-badge {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
   }
 
   .collapsed-bars {
@@ -105,7 +111,7 @@
     position: absolute;
     top: 0;
     left: 0;
-    width: 340px;
+    width: 380px;
     opacity: 0;
   }
 
@@ -123,12 +129,11 @@
   .expand-choice-profile:active { transform: scale(0.98); }
 
   .expand-choice-portrait {
-    width: 56px; height: 56px; border-radius: 18px; flex-shrink: 0;
-    background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--class-color) 55%, transparent), rgba(255,255,255,0.04));
-    border: 1px solid color-mix(in srgb, var(--class-color) 40%, transparent);
-    display: flex; align-items: center; justify-content: center;
+    width: 112px;
+    height: 112px;
+    border-radius: 18px;
+    flex-shrink: 0;
   }
-  .expand-choice-portrait svg { width: 30px; height: 30px; }
 
   .expand-choice-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1; }
   .expand-choice-identity { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -141,14 +146,13 @@
   .expand-choice-name { font-size: 13.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .expand-choice-sub { font-size: 10.5px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  .gear-button, .collapse-button {
+  .gear-button {
     width: 28px; height: 28px; border-radius: 50%; background: var(--surface-raised);
     font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     color: var(--ink-dim); transition: background 0.15s ease, transform 0.15s ease;
   }
-  .gear-button:hover, .collapse-button:hover { background: var(--surface-raised-hover); color: var(--ink); }
-  .gear-button:active, .collapse-button:active { transform: scale(0.92); }
-  .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .gear-button:hover { background: var(--surface-raised-hover); color: var(--ink); }
+  .gear-button:active { transform: scale(0.92); }
 
   .expand-choice-stats { display: flex; flex-direction: column; gap: 8px; background: var(--surface-raised); border-radius: 14px; padding: 10px 12px; }
   .stat-bar { display: flex; align-items: center; gap: 8px; }
@@ -246,7 +250,7 @@
 
       <!-- floating collapsed view -->
       <div id="collapsed-row">
-        <div class="collapsed-badge" id="collapsedBadge"></div>
+        <div class="collapsed-badge avatar-gradient" id="collapsedBadge"></div>
         <div class="collapsed-bars" id="collapsedBars">
           <div class="mini-bar" data-tone="hp"><div class="mini-bar-fill" id="miniHp"></div></div>
           <div class="mini-bar" data-tone="xp"><div class="mini-bar-fill" id="miniXp"></div></div>
@@ -260,7 +264,7 @@
 
           <div class="expand-choice-header">
             <button id="dragHandle" class="expand-choice-profile" style="cursor: grab;">
-              <div class="expand-choice-portrait" id="portraitBadge"></div>
+              <div class="expand-choice-portrait avatar-gradient"></div>
               <div class="expand-choice-info">
                 <div class="expand-choice-identity">
                   <div class="expand-choice-badge" id="identityBadge"></div>
@@ -289,10 +293,7 @@
                 </div>
               </div>
             </button>
-            <div class="header-actions">
-              <button class="gear-button" aria-label="Settings">&#9881;</button>
-              <button id="collapseBtn" class="collapse-button" aria-label="Minimize">&times;</button>
-            </div>
+            <button class="gear-button" aria-label="Settings">&#9881;</button>
           </div>
 
           <div class="tab-bar">
@@ -331,7 +332,6 @@
   function classIconSvg(size) {
     return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${CLASS_META.color}"><path d="${CLASS_META.path}"/></svg>`;
   }
-  document.getElementById("portraitBadge").innerHTML = classIconSvg(30);
   document.getElementById("identityBadge").innerHTML = classIconSvg(12);
   document.querySelectorAll(".collapsed-badge, .expand-choice-portrait, .expand-choice-badge")
     .forEach(el => el.style.setProperty("--class-color", CLASS_META.color));
@@ -519,6 +519,10 @@
   // dimensions that drift out of sync whenever the avatar or bars resize.
   const EDGE_PADDING = 8;
   const BADGE_TO_BARS_GAP = 8;
+  // Extra breathing room below the bars specifically, in the column (left/
+  // right dock) layout only - the bars sit flush at the bottom there, so
+  // this is the one spot EDGE_PADDING alone reads as too tight.
+  const BARS_BOTTOM_EXTRA = 2;
 
   // Same literal radius everywhere (idle, held, docked, expanded) so the
   // corner rounding reads as one consistent shape language across every
@@ -531,11 +535,10 @@
   const COLLAPSED_COLUMN = { w: 0, h: 0, r: CORNER_RADIUS };
   const COLLAPSED_ROW    = { w: 0, h: 0, r: CORNER_RADIUS };
   const HOLD             = { w: 0, h: 0, r: CORNER_RADIUS };
-  const EXPANDED         = { w: 340, h: 0, r: CORNER_RADIUS };
+  const EXPANDED         = { w: 380, h: 0, r: CORNER_RADIUS };
 
   const notch = document.getElementById("notch");
   const pill = document.getElementById("pill");
-  const collapseBtn = document.getElementById("collapseBtn");
   const collapsedRow = document.getElementById("collapsed-row");
   const collapsedBadge = document.getElementById("collapsedBadge");
   const collapsedBars = document.getElementById("collapsedBars");
@@ -553,7 +556,7 @@
 
     HOLD.w = HOLD.h = badgeSize + EDGE_PADDING * 2;
     COLLAPSED_COLUMN.w = Math.max(badgeSize, barsW) + EDGE_PADDING * 2;
-    COLLAPSED_COLUMN.h = EDGE_PADDING + badgeSize + BADGE_TO_BARS_GAP + barsH + EDGE_PADDING;
+    COLLAPSED_COLUMN.h = EDGE_PADDING + badgeSize + BADGE_TO_BARS_GAP + barsH + EDGE_PADDING + BARS_BOTTOM_EXTRA;
     COLLAPSED_ROW.w = EDGE_PADDING + badgeSize + BADGE_TO_BARS_GAP + barsW + EDGE_PADDING;
     COLLAPSED_ROW.h = Math.max(badgeSize, barsH) + EDGE_PADDING * 2;
   }
@@ -650,8 +653,6 @@
     ensureLoop();
   }
 
-  collapseBtn.addEventListener("click", (e) => { e.stopPropagation(); setExpanded(false); });
-
   function ensureLoop() {
     if (rafId == null) { lastTime = null; rafId = requestAnimationFrame(frame); }
   }
@@ -722,7 +723,12 @@
   }
 
   pill.addEventListener("pointerdown", (e) => {
-    if (e.target.closest("button")) return;
+    // #dragHandle is itself a <button> (it's the clickable "collapse" area,
+    // matching the real app's tap-avatar-to-collapse), so it's deliberately
+    // exempted from the "don't start a drag from inside a button" guard -
+    // every other interactive control (gear, tabs, habit +/-, ...) still is.
+    const closestButton = e.target.closest("button");
+    if (closestButton && closestButton.id !== "dragHandle") return;
     const onDragHandle = e.target.closest("#collapsed-row, #dragHandle");
     if (!onDragHandle) return;
     dragging = true;
