@@ -518,12 +518,20 @@
   // content via ResizeObserver instead of carrying separate magic-number
   // dimensions that drift out of sync whenever the avatar or bars resize.
   const EDGE_PADDING = 8;
-  const BADGE_TO_BARS_GAP = 10;
+  const BADGE_TO_BARS_GAP = 8;
 
-  const COLLAPSED_COLUMN = { w: 0, h: 0, r: 28 };
-  const COLLAPSED_ROW    = { w: 0, h: 0, r: 28 };
-  const HOLD             = { w: 0, h: 0, r: 28 };
-  const EXPANDED         = { w: 340, h: 0, r: 28 };
+  // Same literal radius everywhere (idle, held, docked, expanded) so the
+  // corner rounding reads as one consistent shape language across every
+  // size the pill takes - not a radius that's relatively bigger on the
+  // small collapsed pill than on the wide expanded panel. The live-size cap
+  // in frame() (`Math.min(t.r, sizeW/2, sizeH/2)`) still shrinks it down on
+  // whichever shape is too small to fit this radius (e.g. a narrow held
+  // square), so it only ever rounds less, never more, than this value.
+  const CORNER_RADIUS = 32;
+  const COLLAPSED_COLUMN = { w: 0, h: 0, r: CORNER_RADIUS };
+  const COLLAPSED_ROW    = { w: 0, h: 0, r: CORNER_RADIUS };
+  const HOLD             = { w: 0, h: 0, r: CORNER_RADIUS };
+  const EXPANDED         = { w: 340, h: 0, r: CORNER_RADIUS };
 
   const notch = document.getElementById("notch");
   const pill = document.getElementById("pill");
