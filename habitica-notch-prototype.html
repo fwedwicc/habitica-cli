@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>habitica-cli notch</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: rgba(255, 255, 255, 0.92);
+    --ink-dim: rgba(255, 255, 255, 0.55);
+    --ink-faint: rgba(255, 255, 255, 0.32);
+    --surface: #0a0a0a;
+    --surface-raised: rgba(255, 255, 255, 0.08);
+    --surface-raised-hover: rgba(255, 255, 255, 0.13);
+    --hairline: rgba(255, 255, 255, 0.1);
+    --accent-hp: #fda4af;
+    --accent-mp: #5ac8fa;
+    --accent-xp: #ffd60a;
+    --accent-gold: #ffcc4d;
+    --accent-ok: #bef264;
+  }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #e9ebee;
+    background-image: radial-gradient(circle, #d6d9de 1px, transparent 1px);
+    background-size: 22px 22px;
+    overflow: hidden;
+    font-family: -apple-system, "SF Pro Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    letter-spacing: -0.01em;
+  }
+
+  #stage { position: fixed; inset: 0; }
+
+  #notch {
+    position: absolute;
+    top: 0;
+    left: 0;
+    will-change: transform;
+    transform: translate(140px, 90px);
+    user-select: none;
+  }
+
+  #pill, button, [class*="rounded"], .score-feedback {
+    corner-shape: squircle;
+  }
+
+  #pill {
+    position: relative;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 20px 44px -10px rgba(0,0,0,0.6), 0 6px 16px -4px rgba(0,0,0,0.45);
+    overflow: hidden;
+    width: 64px;
+    height: 72px;
+    cursor: grab;
+  }
+
+  #pill.dragging { cursor: grabbing; }
+
+  /* ---- floating/collapsed view: avatar pinned near the top, hp/xp/mp mini
+     bars anchored below it. Both pieces are positioned absolutely (not
+     flex-centered) so shrinking the pill down to just the avatar's square
+     during a drag never recenters/crops the avatar - only the bars fade and
+     slide out of the way, and clip cleanly once the pill is shorter than
+     their anchor point. */
+  #collapsed-row {
+    position: absolute;
+    inset: 0;
+  }
+
+  .collapsed-badge {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 30% 25%, rgba(255,255,255,0.35), transparent 45%),
+      conic-gradient(from 210deg, #ff8a65, #ffd166, #8ac926, #5ac8fa, #8c7bff, #ff8a65);
+    border: 2px solid color-mix(in srgb, var(--class-color) 55%, transparent);
+    box-shadow: inset 0 0 0 2px rgba(0,0,0,0.3);
+  }
+
+  .collapsed-bars {
+    position: absolute;
+    top: 42px;
+    left: 50%;
+    width: 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .mini-bar { width: 100%; height: 4px; background: var(--surface-raised); border-radius: 999px; overflow: hidden; position: relative; }
+  .mini-bar-fill { position: absolute; inset: 0; width: calc(var(--pct) * 100%); border-radius: inherit; transition: width 0.4s cubic-bezier(0.22,1,0.36,1); }
+  .mini-bar[data-tone="hp"] .mini-bar-fill { background: var(--accent-hp); }
+  .mini-bar[data-tone="xp"] .mini-bar-fill { background: var(--accent-xp); }
+  .mini-bar[data-tone="mp"] .mini-bar-fill { background: var(--accent-mp); }
+
+  /* ---- expanded panel ---- */
+  #expanded-content {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 340px;
+    opacity: 0;
+  }
+
+  .expand-choice { display: flex; flex-direction: column; gap: 14px; padding: 18px; }
+
+  .expand-choice-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+
+  .expand-choice-profile {
+    display: flex; align-items: flex-start; gap: 12px; flex: 1; min-width: 0;
+    text-align: left; border-radius: 16px; padding: 6px; margin: -6px;
+    background: none; border: none; cursor: pointer;
+    transition: background 0.15s ease, transform 0.12s ease;
+  }
+  .expand-choice-profile:hover { background: var(--surface-raised); }
+  .expand-choice-profile:active { transform: scale(0.98); }
+
+  .expand-choice-portrait {
+    width: 56px; height: 56px; border-radius: 18px; flex-shrink: 0;
+    background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--class-color) 55%, transparent), rgba(255,255,255,0.04));
+    border: 1px solid color-mix(in srgb, var(--class-color) 40%, transparent);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .expand-choice-portrait svg { width: 30px; height: 30px; }
+
+  .expand-choice-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1; }
+  .expand-choice-identity { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .expand-choice-badge {
+    width: 22px; height: 22px; border-radius: 50%; background: var(--surface-raised);
+    border: 1px solid color-mix(in srgb, var(--class-color) 45%, transparent);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .expand-choice-badge svg { width: 12px; height: 12px; }
+  .expand-choice-name { font-size: 13.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .expand-choice-sub { font-size: 10.5px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .gear-button, .collapse-button {
+    width: 28px; height: 28px; border-radius: 50%; background: var(--surface-raised);
+    font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    color: var(--ink-dim); transition: background 0.15s ease, transform 0.15s ease;
+  }
+  .gear-button:hover, .collapse-button:hover { background: var(--surface-raised-hover); color: var(--ink); }
+  .gear-button:active, .collapse-button:active { transform: scale(0.92); }
+  .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+  .expand-choice-stats { display: flex; flex-direction: column; gap: 8px; background: var(--surface-raised); border-radius: 14px; padding: 10px 12px; }
+  .stat-bar { display: flex; align-items: center; gap: 8px; }
+  .stat-bar-icon { font-size: 12px; line-height: 1; width: 16px; text-align: center; flex-shrink: 0; }
+  .stat-bar-track { flex: 1; height: 7px; border-radius: 999px; background: var(--surface-raised-hover); overflow: hidden; }
+  .stat-bar-fill { height: 100%; width: calc(var(--pct) * 100%); border-radius: inherit; transition: width 0.4s cubic-bezier(0.22,1,0.36,1); }
+  .stat-bar-fill--hp { background: linear-gradient(90deg, var(--accent-hp), #ff8a7a); }
+  .stat-bar-fill--mp { background: linear-gradient(90deg, var(--accent-mp), #7fdcff); }
+  .stat-bar-fill--xp { background: linear-gradient(90deg, var(--accent-xp), #ffe066); }
+  .stat-bar-value { font-size: 10.5px; font-weight: 600; color: var(--ink-dim); font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 58px; text-align: right; }
+  .expand-choice-gold { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--accent-gold); font-weight: 650; margin-top: 2px; }
+
+  .tab-bar { position: relative; display: flex; gap: 4px; background: var(--surface-raised); border-radius: 12px; padding: 4px; }
+  .tab-pill {
+    position: absolute; top: 4px; left: 0; bottom: 4px; width: 0; transform: translateX(0);
+    background: var(--surface-raised-hover); border-radius: 9px; z-index: 0; pointer-events: none;
+  }
+  .tab-button {
+    position: relative; z-index: 1; flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px;
+    font-size: 11px; font-weight: 600; color: var(--ink-dim); padding: 7px 4px; border-radius: 9px;
+    background: none; border: none; cursor: pointer; transition: color 0.15s ease;
+  }
+  .tab-button-glyph { font-size: 11.5px; }
+  .tab-button:hover { color: var(--ink); }
+  .tab-button--active { color: var(--ink); }
+
+  .tab-content { position: relative; min-height: 236px; }
+  .tab-panel {
+    position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px;
+    opacity: 0; transform: translateX(10px); pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22,1,0.36,1);
+    max-height: 236px; overflow-y: auto; scrollbar-width: none;
+  }
+  .tab-panel::-webkit-scrollbar { display: none; }
+  .tab-panel.active { opacity: 1; transform: translateX(0); pointer-events: auto; }
+
+  .panel-empty { color: var(--ink-faint); font-size: 12px; text-align: center; padding: 24px 0; }
+
+  .task-row { display: flex; align-items: center; gap: 10px; background: var(--surface-raised); border-radius: 14px; padding: 10px 12px; flex-shrink: 0; }
+  .task-row-text { flex: 1; min-width: 0; }
+  .task-row-title { font-size: 12.5px; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .task-row-meta { font-size: 10px; color: var(--ink-dim); }
+
+  .check-button {
+    width: 21px; height: 21px; border-radius: 7px; border: 1.5px solid var(--ink-faint);
+    background: none; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0;
+    color: var(--ink); transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease; cursor: pointer;
+  }
+  .check-button:active { transform: scale(0.88); }
+  .check-button--done { background: var(--accent-ok); border-color: var(--accent-ok); color: #04210c; }
+
+  .buy-button {
+    flex-shrink: 0; background: color-mix(in srgb, var(--accent-gold) 26%, transparent); color: var(--accent-gold);
+    font-size: 11.5px; font-weight: 650; border-radius: 10px; padding: 6px 10px; display: flex; align-items: center; gap: 4px;
+    border: none; cursor: pointer; transition: background 0.15s ease, transform 0.12s ease;
+  }
+  .buy-button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-gold) 40%, transparent); }
+  .buy-button:active:not(:disabled) { transform: scale(0.94); }
+  .buy-button:disabled { opacity: 0.4; cursor: default; }
+
+  .habit-row { display: flex; align-items: stretch; background: var(--surface-raised); border-radius: 9px; overflow: hidden; flex-shrink: 0; }
+  .habit-row-content { flex: 1; min-width: 0; padding: 8px 12px; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+  .habit-row-title { font-size: 12.5px; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .habit-row-counter { font-size: 9.5px; color: var(--ink-faint); text-align: right; font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .habit-edge {
+    flex-shrink: 0; width: 34px; border: none; display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 700; color: rgba(0,0,0,0.72); cursor: pointer;
+    transition: filter 0.15s ease, transform 0.12s ease;
+  }
+  .habit-edge:hover { filter: brightness(1.1); }
+  .habit-edge:active { filter: brightness(0.85); transform: scale(0.94); }
+  .habit-edge--up { background: var(--accent-ok); }
+  .habit-edge--down { background: var(--accent-hp); }
+
+  .score-feedback-host { position: absolute; top: 8px; right: 8px; pointer-events: none; z-index: 10; }
+  .score-feedback {
+    background: rgba(10,10,12,0.85); border: 1px solid var(--hairline); color: var(--accent-xp);
+    font-size: 12.5px; font-weight: 700; border-radius: 999px; padding: 5px 12px;
+    font-variant-numeric: tabular-nums; opacity: 0; transform: translateY(-4px) scale(0.92);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .score-feedback.show { opacity: 1; transform: translateY(0) scale(1); }
+
+  #hint {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    font-size: 12px; color: #6b6f76;
+  }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="notch">
+    <div id="pill">
+
+      <!-- floating collapsed view -->
+      <div id="collapsed-row">
+        <div class="collapsed-badge" id="collapsedBadge"></div>
+        <div class="collapsed-bars" id="collapsedBars">
+          <div class="mini-bar" data-tone="hp"><div class="mini-bar-fill" id="miniHp"></div></div>
+          <div class="mini-bar" data-tone="xp"><div class="mini-bar-fill" id="miniXp"></div></div>
+          <div class="mini-bar" data-tone="mp"><div class="mini-bar-fill" id="miniMp"></div></div>
+        </div>
+      </div>
+
+      <!-- expanded view -->
+      <div id="expanded-content">
+        <div class="expand-choice">
+
+          <div class="expand-choice-header">
+            <button id="dragHandle" class="expand-choice-profile" style="cursor: grab;">
+              <div class="expand-choice-portrait" id="portraitBadge"></div>
+              <div class="expand-choice-info">
+                <div class="expand-choice-identity">
+                  <div class="expand-choice-badge" id="identityBadge"></div>
+                  <div>
+                    <div class="expand-choice-name">Fred</div>
+                    <div class="expand-choice-sub">@fred &middot; Level 14 Warrior</div>
+                  </div>
+                </div>
+                <div class="expand-choice-stats">
+                  <div class="stat-bar">
+                    <span class="stat-bar-icon">&#10084;&#65039;</span>
+                    <div class="stat-bar-track"><div class="stat-bar-fill stat-bar-fill--hp" id="hpFill"></div></div>
+                    <span class="stat-bar-value" id="hpValue">38 / 50</span>
+                  </div>
+                  <div class="stat-bar">
+                    <span class="stat-bar-icon">&#11088;</span>
+                    <div class="stat-bar-track"><div class="stat-bar-fill stat-bar-fill--xp" id="xpFill"></div></div>
+                    <span class="stat-bar-value" id="xpValue">310 / 450</span>
+                  </div>
+                  <div class="stat-bar">
+                    <span class="stat-bar-icon">&#128311;</span>
+                    <div class="stat-bar-track"><div class="stat-bar-fill stat-bar-fill--mp" id="mpFill"></div></div>
+                    <span class="stat-bar-value" id="mpValue">22 / 44</span>
+                  </div>
+                  <div class="expand-choice-gold"><span>&#129689;</span><span id="goldValue">182</span></div>
+                </div>
+              </div>
+            </button>
+            <div class="header-actions">
+              <button class="gear-button" aria-label="Settings">&#9881;</button>
+              <button id="collapseBtn" class="collapse-button" aria-label="Minimize">&times;</button>
+            </div>
+          </div>
+
+          <div class="tab-bar">
+            <span class="tab-pill" id="tabPill"></span>
+            <button class="tab-button tab-button--active" data-tab="habits"><span class="tab-button-glyph">&#8597;</span>Habits</button>
+            <button class="tab-button" data-tab="dailies"><span class="tab-button-glyph">&#9728;</span>Dailies</button>
+            <button class="tab-button" data-tab="todos"><span class="tab-button-glyph">&#10003;</span>To-Dos</button>
+            <button class="tab-button" data-tab="rewards"><span class="tab-button-glyph">&#9733;</span>Rewards</button>
+          </div>
+
+          <div class="tab-content">
+            <div class="score-feedback-host"><div class="score-feedback" id="scoreFeedback">+1 XP</div></div>
+
+            <div class="tab-panel active" data-panel="habits" id="habitsPanel"></div>
+            <div class="tab-panel" data-panel="dailies" id="dailiesPanel"></div>
+            <div class="tab-panel" data-panel="todos" id="todosPanel"></div>
+            <div class="tab-panel" data-panel="rewards" id="rewardsPanel"></div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div id="hint">drag the pill &middot; click to expand</div>
+
+<script>
+  // ---- class icon (mirrors the real app's ClassIcon metadata) ----
+  const CLASS_META = {
+    color: "#ff6b57",
+    label: "Warrior",
+    path: "M12 2l1.6 4.8L18 8l-4.4 1.2L12 14l-1.6-4.8L6 8l4.4-1.2L12 2zm6 12l.9 2.7L21.5 18l-2.6.9L18 21.5l-.9-2.6L14.5 18l2.6-.9L18 14zM5 14l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2z",
+  };
+  function classIconSvg(size) {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${CLASS_META.color}"><path d="${CLASS_META.path}"/></svg>`;
+  }
+  document.getElementById("portraitBadge").innerHTML = classIconSvg(30);
+  document.getElementById("identityBadge").innerHTML = classIconSvg(12);
+  document.querySelectorAll(".collapsed-badge, .expand-choice-portrait, .expand-choice-badge")
+    .forEach(el => el.style.setProperty("--class-color", CLASS_META.color));
+
+  // ---- character state ----
+  const character = { hp: 38, maxHp: 50, mp: 22, maxMp: 44, exp: 310, toNextLevel: 450, gold: 182 };
+
+  function pct(v, max) { return Math.max(0, Math.min(1, v / max)); }
+
+  function renderCharacter() {
+    document.getElementById("miniHp").style.setProperty("--pct", pct(character.hp, character.maxHp));
+    document.getElementById("miniXp").style.setProperty("--pct", pct(character.exp, character.toNextLevel));
+    document.getElementById("miniMp").style.setProperty("--pct", pct(character.mp, character.maxMp));
+
+    document.getElementById("hpFill").style.setProperty("--pct", pct(character.hp, character.maxHp));
+    document.getElementById("xpFill").style.setProperty("--pct", pct(character.exp, character.toNextLevel));
+    document.getElementById("mpFill").style.setProperty("--pct", pct(character.mp, character.maxMp));
+    document.getElementById("hpValue").textContent = `${Math.round(character.hp)} / ${character.maxHp}`;
+    document.getElementById("xpValue").textContent = `${Math.round(character.exp)} / ${character.toNextLevel}`;
+    document.getElementById("mpValue").textContent = `${Math.round(character.mp)} / ${character.maxMp}`;
+    document.getElementById("goldValue").textContent = character.gold;
+  }
+  renderCharacter();
+
+  function showScoreFeedback(text) {
+    const el = document.getElementById("scoreFeedback");
+    el.textContent = text;
+    el.classList.add("show");
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove("show"), 1100);
+  }
+
+  // ---- fake task data ----
+  const habits = [
+    { id: "h1", text: "Drink water", upEnabled: true, downEnabled: false, counterUp: 4, counterDown: 0 },
+    { id: "h2", text: "Skip social media", upEnabled: false, downEnabled: true, counterUp: 0, counterDown: 1 },
+    { id: "h3", text: "Code review PRs", upEnabled: true, downEnabled: true, counterUp: 2, counterDown: 1 },
+  ];
+  const dailies = [
+    { id: "d1", text: "Morning workout", completed: true, streak: 12 },
+    { id: "d2", text: "Write journal", completed: false, streak: 0 },
+    { id: "d3", text: "Review sprint board", completed: false, streak: 5 },
+  ];
+  const todos = [
+    { id: "t1", text: "Fix auth bug", completed: false },
+    { id: "t2", text: "Update README", completed: true },
+    { id: "t3", text: "Deploy staging", completed: false },
+  ];
+  const rewards = [
+    { id: "r1", text: "Coffee break", cost: 20 },
+    { id: "r2", text: "Movie night", cost: 80 },
+    { id: "r3", text: "Buy new game", cost: 150 },
+  ];
+
+  function renderHabits() {
+    const root = document.getElementById("habitsPanel");
+    root.innerHTML = "";
+    habits.forEach(h => {
+      const row = document.createElement("div");
+      row.className = "habit-row";
+      row.innerHTML = `
+        ${h.upEnabled ? `<button class="habit-edge habit-edge--up" aria-label="Score up">+</button>` : ""}
+        <div class="habit-row-content">
+          <div class="habit-row-title">${h.text}</div>
+          ${(h.counterUp > 0 || h.counterDown > 0) ? `<div class="habit-row-counter">&#9655;&#9655; +${h.counterUp} | ${h.counterDown}</div>` : ""}
+        </div>
+        ${h.downEnabled ? `<button class="habit-edge habit-edge--down" aria-label="Score down">&minus;</button>` : ""}
+      `;
+      const upBtn = row.querySelector(".habit-edge--up");
+      const downBtn = row.querySelector(".habit-edge--down");
+      if (upBtn) upBtn.addEventListener("click", () => { h.counterUp++; character.exp = Math.min(character.toNextLevel, character.exp + 8); renderCharacter(); renderHabits(); showScoreFeedback("+8 XP"); });
+      if (downBtn) downBtn.addEventListener("click", () => { h.counterDown++; character.hp = Math.max(0, character.hp - 3); renderCharacter(); renderHabits(); showScoreFeedback("-3 HP"); });
+      root.appendChild(row);
+    });
+  }
+
+  function renderChecklist(root, items, extraMeta) {
+    root.innerHTML = "";
+    if (items.length === 0) {
+      root.innerHTML = `<div class="panel-empty">Nothing here.</div>`;
+      return;
+    }
+    items.forEach(item => {
+      const row = document.createElement("div");
+      row.className = "task-row";
+      row.innerHTML = `
+        <button class="check-button${item.completed ? " check-button--done" : ""}" aria-label="${item.completed ? "Completed" : "Mark complete"}">
+          ${item.completed ? "&#10003;" : ""}
+        </button>
+        <div class="task-row-text">
+          <div class="task-row-title">${item.text}</div>
+          ${extraMeta && extraMeta(item) ? `<div class="task-row-meta">${extraMeta(item)}</div>` : ""}
+        </div>
+      `;
+      const btn = row.querySelector(".check-button");
+      btn.addEventListener("click", () => {
+        if (item.completed) return;
+        item.completed = true;
+        character.exp = Math.min(character.toNextLevel, character.exp + 12);
+        character.gold += 3;
+        renderCharacter();
+        btn.classList.add("check-button--done");
+        btn.innerHTML = "&#10003;";
+        showScoreFeedback("+12 XP");
+      });
+      root.appendChild(row);
+    });
+  }
+
+  function renderRewards() {
+    const root = document.getElementById("rewardsPanel");
+    root.innerHTML = "";
+    rewards.forEach(r => {
+      const row = document.createElement("div");
+      row.className = "task-row";
+      row.innerHTML = `
+        <div class="task-row-text"><div class="task-row-title">${r.text}</div></div>
+        <button class="buy-button" ${r.cost > character.gold ? "disabled" : ""}>&#129689; ${r.cost}</button>
+      `;
+      const btn = row.querySelector(".buy-button");
+      btn.addEventListener("click", () => {
+        if (r.cost > character.gold) return;
+        character.gold -= r.cost;
+        renderCharacter();
+        renderRewards();
+        showScoreFeedback("Purchased");
+      });
+      root.appendChild(row);
+    });
+  }
+
+  renderHabits();
+  renderChecklist(document.getElementById("dailiesPanel"), dailies, d => d.streak > 0 ? `&#128293; ${d.streak} day streak` : "");
+  renderChecklist(document.getElementById("todosPanel"), todos);
+  renderRewards();
+
+  // ---- tab switching with sliding pill ----
+  const tabButtons = Array.from(document.querySelectorAll(".tab-button"));
+  const tabPanels = Array.from(document.querySelectorAll(".tab-panel"));
+  const tabPill = document.getElementById("tabPill");
+
+  function movePill(btn) {
+    tabPill.style.transform = `translateX(${btn.offsetLeft}px)`;
+    tabPill.style.width = `${btn.offsetWidth}px`;
+  }
+
+  tabButtons.forEach(btn => {
+    btn.addEventListener("click", () => {
+      tabButtons.forEach(b => b.classList.remove("tab-button--active"));
+      btn.classList.add("tab-button--active");
+      tabPanels.forEach(p => p.classList.toggle("active", p.dataset.panel === btn.dataset.tab));
+      movePill(btn);
+    });
+  });
+
+  // ---- tiny damped-spring engine (stiffness/damping/mass, semi-implicit Euler) ----
+  function springTo(state, target, cfg, dt) {
+    const force = -cfg.stiffness * (state.v - target);
+    const damping = -cfg.damping * state.vel;
+    const accel = (force + damping) / cfg.mass;
+    state.vel += accel * dt;
+    state.v += state.vel * dt;
+  }
+  function springAtRest(state, target, epsV = 0.01, epsVel = 0.01) {
+    return Math.abs(state.v - target) < epsV && Math.abs(state.vel) < epsVel;
+  }
+
+  const POSITION_SPRING = { stiffness: 340, damping: 26, mass: 1 };
+  const SIZE_SPRING = { stiffness: 400, damping: 30, mass: 1 };
+  const OPACITY_SPRING = { stiffness: 420, damping: 34, mass: 1 };
+
+  // Idle/resting: avatar + 3 stat bars stacked - this is the permanent
+  // resting shape whether it's floating free or docked flush against a
+  // screen edge. Only while actively being held does it shrink to just the
+  // avatar's own square (same width, so the avatar never shifts
+  // horizontally) - matches the real app's "profile-only while held" size.
+  const COLLAPSED = { w: 64, h: 72, r: 28 };
+  const HOLD      = { w: 64, h: 44, r: 22 };
+  const EXPANDED  = { w: 340, h: 0, r: 28 };
+
+  const notch = document.getElementById("notch");
+  const pill = document.getElementById("pill");
+  const collapseBtn = document.getElementById("collapseBtn");
+  const collapsedRow = document.getElementById("collapsed-row");
+  const collapsedBars = document.getElementById("collapsedBars");
+  const expandedContent = document.getElementById("expanded-content");
+
+  let expanded = false;
+  const posX = { v: 140, vel: 0 };
+  const posY = { v: 90, vel: 0 };
+  const sizeW = { v: COLLAPSED.w, vel: 0 };
+  const sizeH = { v: COLLAPSED.h, vel: 0 };
+  const collapsedOp = { v: 1, vel: 0 };
+  const expOp = { v: 0, vel: 0 };
+
+  let posTarget = { x: posX.v, y: posY.v };
+  let dragging = false;
+  let rafId = null;
+  let lastTime = null;
+  let grabOffset = { x: 0, y: 0 };
+  let movedDistance = 0;
+
+  function clampToViewport(x, y, w, h) {
+    const maxX = window.innerWidth - w;
+    const maxY = window.innerHeight - h;
+    return { x: Math.min(Math.max(x, 0), Math.max(maxX, 0)), y: Math.min(Math.max(y, 0), Math.max(maxY, 0)) };
+  }
+
+  function currentTargetDims() {
+    return expanded ? EXPANDED : (dragging ? HOLD : COLLAPSED);
+  }
+
+  function setExpanded(on) {
+    expanded = on;
+    if (on) {
+      EXPANDED.h = expandedContent.scrollHeight;
+      requestAnimationFrame(() => { EXPANDED.h = expandedContent.scrollHeight; movePill(document.querySelector(".tab-button--active")); });
+      posTarget = clampToViewport(posX.v, posY.v, EXPANDED.w, EXPANDED.h);
+    } else {
+      posTarget = clampToViewport(posX.v, posY.v, COLLAPSED.w, COLLAPSED.h);
+    }
+    ensureLoop();
+  }
+
+  collapseBtn.addEventListener("click", (e) => { e.stopPropagation(); setExpanded(false); });
+
+  function ensureLoop() {
+    if (rafId == null) { lastTime = null; rafId = requestAnimationFrame(frame); }
+  }
+
+  function frame(now) {
+    if (lastTime == null) lastTime = now;
+    const dt = Math.min((now - lastTime) / 1000, 1 / 30);
+    lastTime = now;
+
+    springTo(posX, posTarget.x, POSITION_SPRING, dt);
+    springTo(posY, posTarget.y, POSITION_SPRING, dt);
+    notch.style.transform = `translate(${posX.v}px, ${posY.v}px)`;
+
+    const t = currentTargetDims();
+    springTo(sizeW, t.w, SIZE_SPRING, dt);
+    springTo(sizeH, t.h, SIZE_SPRING, dt);
+    pill.style.width = sizeW.v + "px";
+    pill.style.height = sizeH.v + "px";
+    const radius = Math.min(t.r, sizeW.v / 2, sizeH.v / 2);
+
+    const expandProgress = Math.min(Math.max((sizeW.v - COLLAPSED.w) / (EXPANDED.w - COLLAPSED.w), 0), 1);
+    const maxStretch = 0.07 - expandProgress * 0.058;
+    const speed = Math.hypot(posX.vel, posY.vel);
+    const stretch = 1 + Math.min(speed / 4000, maxStretch);
+    const squash = 1 / Math.sqrt(stretch);
+    const angle = Math.atan2(posY.vel, posX.vel);
+    pill.style.transform = speed > 1
+      ? `rotate(${angle}rad) scale(${stretch}, ${squash}) rotate(${-angle}rad)`
+      : "";
+    pill.style.borderRadius = radius + "px";
+
+    // bars fade + slide away as the pill shrinks toward the avatar-only
+    // held height, and clip cleanly once the pill is shorter than their
+    // anchor point - the avatar itself never moves, since it's pinned to a
+    // fixed top offset rather than centered.
+    const dragProgress = Math.min(Math.max((COLLAPSED.h - sizeH.v) / (COLLAPSED.h - HOLD.h), 0), 1);
+    collapsedBars.style.opacity = String(1 - dragProgress);
+    collapsedBars.style.transform = `translateX(-50%) translateY(${dragProgress * 10}px)`;
+
+    const collapsedTarget = !expanded ? 1 : 0;
+    const expTarget = expanded ? 1 : 0;
+    springTo(collapsedOp, collapsedTarget, OPACITY_SPRING, dt);
+    springTo(expOp, expTarget, OPACITY_SPRING, dt);
+    collapsedRow.style.opacity = collapsedOp.v;
+    expandedContent.style.opacity = expOp.v;
+    collapsedRow.style.pointerEvents = collapsedOp.v > 0.5 ? "auto" : "none";
+    expandedContent.style.pointerEvents = expOp.v > 0.5 ? "auto" : "none";
+    pill.style.cursor = (expanded && expTarget) ? "default" : (dragging ? "grabbing" : "grab");
+
+    const posRest = !dragging && springAtRest(posX, posTarget.x) && springAtRest(posY, posTarget.y);
+    const sizeRest = springAtRest(sizeW, t.w) && springAtRest(sizeH, t.h);
+    const opRest = springAtRest(collapsedOp, collapsedTarget) && springAtRest(expOp, expTarget);
+
+    if (dragging || !posRest || !sizeRest || !opRest) {
+      rafId = requestAnimationFrame(frame);
+    } else {
+      rafId = null;
+    }
+  }
+
+  pill.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button")) return;
+    const onDragHandle = e.target.closest("#collapsed-row, #dragHandle");
+    if (!onDragHandle) return;
+    dragging = true;
+    movedDistance = 0;
+    pill.classList.add("dragging");
+    try { pill.setPointerCapture(e.pointerId); } catch { /* no active pointer to capture (e.g. synthetic events) */ }
+    const rect = notch.getBoundingClientRect();
+    grabOffset = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    ensureLoop();
+  });
+
+  window.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    movedDistance += Math.abs(e.movementX) + Math.abs(e.movementY);
+    if (expanded) return;
+    posTarget = clampToViewport(e.clientX - grabOffset.x, e.clientY - grabOffset.y, sizeW.v, sizeH.v);
+  });
+
+  window.addEventListener("pointerup", () => {
+    if (!dragging) return;
+    dragging = false;
+    pill.classList.remove("dragging");
+
+    if (movedDistance < 6) {
+      setExpanded(!expanded);
+    } else if (!expanded) {
+      // Dropped mid-drag: messenger-bubble snap, same as the fm-work
+      // prototype - always sticks flush to whichever of the four screen
+      // edges it's closest to (not just left/right), then springs back to
+      // the full avatar + stat-bars pill at that flush position. Avatar-only
+      // is only ever shown transiently while actively held, never at rest.
+      const centerX = posX.v + sizeW.v / 2;
+      const centerY = posY.v + sizeH.v / 2;
+      const distLeft = centerX;
+      const distRight = window.innerWidth - centerX;
+      const distTop = centerY;
+      const distBottom = window.innerHeight - centerY;
+      const nearest = Math.min(distLeft, distRight, distTop, distBottom);
+
+      let x = posX.v;
+      let y = posY.v;
+      if (nearest === distLeft) x = 0;
+      else if (nearest === distRight) x = window.innerWidth - COLLAPSED.w;
+      else if (nearest === distTop) y = 0;
+      else y = window.innerHeight - COLLAPSED.h;
+
+      posTarget = clampToViewport(x, y, COLLAPSED.w, COLLAPSED.h);
+    }
+    ensureLoop();
+  });
+
+  window.addEventListener("resize", () => {
+    posTarget = clampToViewport(posX.v, posY.v, sizeW.v, sizeH.v);
+    ensureLoop();
+  });
+
+  notch.style.transform = `translate(${posX.v}px, ${posY.v}px)`;
+  pill.style.width = sizeW.v + "px";
+  pill.style.height = sizeH.v + "px";
+  pill.style.borderRadius = Math.min(COLLAPSED.r, sizeW.v / 2, sizeH.v / 2) + "px";
+  collapsedRow.style.opacity = 1;
+  collapsedBars.style.transform = "translateX(-50%) translateY(0px)";
+  expandedContent.style.opacity = 0;
+  expandedContent.style.pointerEvents = "none";
+
+  requestAnimationFrame(() => movePill(document.querySelector(".tab-button--active")));
+</script>
+
+</body>
+</html>
