@@ -143,13 +143,18 @@
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
   .expand-choice-badge svg { width: 12px; height: 12px; }
+  /* flex:1 so the name/subtitle block fills the identity row's remaining
+     width, pushing the gear button (also an identity-row child, see below)
+     to the row's trailing edge instead of it floating separately at the
+     top of the whole header. */
+  .expand-choice-identity-text { flex: 1; min-width: 0; }
   .expand-choice-name { font-size: 13.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .expand-choice-sub { font-size: 10.5px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .gear-button {
-    width: 28px; height: 28px; border-radius: 50%; background: var(--surface-raised);
+    width: 28px; height: 28px; border-radius: 50%; background: none; border: none;
     font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-    color: var(--ink-dim); transition: background 0.15s ease, transform 0.15s ease;
+    color: var(--ink-dim); transition: background 0.15s ease, transform 0.15s ease; cursor: pointer;
   }
   .gear-button:hover { background: var(--surface-raised-hover); color: var(--ink); }
   .gear-button:active { transform: scale(0.92); }
@@ -263,15 +268,16 @@
         <div class="expand-choice">
 
           <div class="expand-choice-header">
-            <button id="dragHandle" class="expand-choice-profile" style="cursor: grab;">
+            <div id="dragHandle" class="expand-choice-profile" style="cursor: grab;">
               <div class="expand-choice-portrait avatar-gradient"></div>
               <div class="expand-choice-info">
                 <div class="expand-choice-identity">
                   <div class="expand-choice-badge" id="identityBadge"></div>
-                  <div>
+                  <div class="expand-choice-identity-text">
                     <div class="expand-choice-name">Fred</div>
                     <div class="expand-choice-sub">@fred &middot; Level 14 Warrior</div>
                   </div>
+                  <button class="gear-button" aria-label="Settings">&#9881;</button>
                 </div>
                 <div class="expand-choice-stats">
                   <div class="stat-bar">
@@ -292,8 +298,7 @@
                   <div class="expand-choice-gold"><span>&#129689;</span><span id="goldValue">182</span></div>
                 </div>
               </div>
-            </button>
-            <button class="gear-button" aria-label="Settings">&#9881;</button>
+            </div>
           </div>
 
           <div class="tab-bar">
