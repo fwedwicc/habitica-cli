@@ -128,9 +128,11 @@
   .expand-choice-profile:hover { background: var(--surface-raised); }
   .expand-choice-profile:active { transform: scale(0.98); }
 
+  /* width/height are set from JS (see syncPortraitSize), matched to the
+     info column's own (identity row + stats box) rendered height, so it
+     always fills that full height - no fixed guess that leaves whitespace
+     underneath once the info column renders taller than it. */
   .expand-choice-portrait {
-    width: 112px;
-    height: 112px;
     border-radius: 18px;
     flex-shrink: 0;
   }
@@ -159,15 +161,15 @@
   .gear-button:hover { background: var(--surface-raised-hover); color: var(--ink); }
   .gear-button:active { transform: scale(0.92); }
 
-  .expand-choice-stats { display: flex; flex-direction: column; gap: 8px; background: var(--surface-raised); border-radius: 14px; padding: 10px 12px; }
-  .stat-bar { display: flex; align-items: center; gap: 8px; }
+  .expand-choice-stats { display: flex; flex-direction: column; gap: 5px; background: var(--surface-raised); border-radius: 14px; padding: 10px 12px; }
+  .stat-bar { display: flex; align-items: center; gap: 5px; }
   .stat-bar-icon { font-size: 12px; line-height: 1; width: 16px; text-align: center; flex-shrink: 0; }
   .stat-bar-track { flex: 1; height: 7px; border-radius: 999px; background: var(--surface-raised-hover); overflow: hidden; }
   .stat-bar-fill { height: 100%; width: calc(var(--pct) * 100%); border-radius: inherit; transition: width 0.4s cubic-bezier(0.22,1,0.36,1); }
   .stat-bar-fill--hp { background: linear-gradient(90deg, var(--accent-hp), #ff8a7a); }
   .stat-bar-fill--mp { background: linear-gradient(90deg, var(--accent-mp), #7fdcff); }
   .stat-bar-fill--xp { background: linear-gradient(90deg, var(--accent-xp), #ffe066); }
-  .stat-bar-value { font-size: 10.5px; font-weight: 600; color: var(--ink-dim); font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 58px; text-align: right; }
+  .stat-bar-value { font-size: 10.5px; font-weight: 600; color: var(--ink-dim); font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 50px; text-align: right; }
   .expand-choice-gold { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--accent-gold); font-weight: 650; margin-top: 2px; }
 
   .tab-bar { position: relative; display: flex; gap: 4px; background: var(--surface-raised); border-radius: 12px; padding: 4px; }
@@ -269,8 +271,8 @@
 
           <div class="expand-choice-header">
             <div id="dragHandle" class="expand-choice-profile" style="cursor: grab;">
-              <div class="expand-choice-portrait avatar-gradient"></div>
-              <div class="expand-choice-info">
+              <div class="expand-choice-portrait avatar-gradient" id="expandChoicePortrait"></div>
+              <div class="expand-choice-info" id="expandChoiceInfo">
                 <div class="expand-choice-identity">
                   <div class="expand-choice-badge" id="identityBadge"></div>
                   <div class="expand-choice-identity-text">
@@ -649,7 +651,11 @@
     expanded = on;
     if (on) {
       EXPANDED.h = expandedContent.scrollHeight;
-      requestAnimationFrame(() => { EXPANDED.h = expandedContent.scrollHeight; movePill(document.querySelector(".tab-button--active")); });
+      requestAnimationFrame(() => {
+        EXPANDED.h = expandedContent.scrollHeight;
+        syncPortraitSize();
+        movePill(document.querySelector(".tab-button--active"));
+      });
       posTarget = clampToViewport(posX.v, posY.v, EXPANDED.w, EXPANDED.h);
     } else {
       const dims = collapsedDimsFor(dockEdge);
@@ -808,6 +814,22 @@
   });
   resizeObserver.observe(collapsedBadge);
   resizeObserver.observe(collapsedBars);
+
+  // The expanded header's big avatar portrait fills the full height of its
+  // sibling info column (identity row + stats box) rather than carrying a
+  // separate fixed guess that drifts out of sync with it. Synced via
+  // ResizeObserver like the collapsed sizing above, plus once more right
+  // after expanding (see setExpanded) since the column isn't laid out with
+  // its real size until the panel is actually visible.
+  const expandChoicePortrait = document.getElementById("expandChoicePortrait");
+  const expandChoiceInfo = document.getElementById("expandChoiceInfo");
+  function syncPortraitSize() {
+    const h = expandChoiceInfo.offsetHeight;
+    if (h <= 0) return;
+    expandChoicePortrait.style.width = h + "px";
+    expandChoicePortrait.style.height = h + "px";
+  }
+  new ResizeObserver(syncPortraitSize).observe(expandChoiceInfo);
 
   remeasureCollapsed();
   applyShape("column");
