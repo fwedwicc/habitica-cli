@@ -44,7 +44,10 @@
     user-select: none;
   }
 
-  #pill, button, [class*="rounded"], .score-feedback {
+  #pill, button, [class*="rounded"], .score-feedback,
+  .expand-choice-profile, .expand-choice-portrait, .expand-choice-badge,
+  .expand-choice-stats, .stat-bar-track, .tab-bar, .tab-pill, .task-row,
+  .habit-row, .check-button {
     corner-shape: squircle;
   }
 
@@ -83,8 +86,6 @@
     background:
       radial-gradient(circle at 30% 25%, rgba(255,255,255,0.35), transparent 45%),
       conic-gradient(from 210deg, #ff8a65, #ffd166, #8ac926, #5ac8fa, #8c7bff, #ff8a65);
-    border: 2px solid color-mix(in srgb, var(--class-color) 55%, transparent);
-    box-shadow: inset 0 0 0 2px rgba(0,0,0,0.3);
   }
 
   .collapsed-badge {
@@ -116,13 +117,13 @@
     opacity: 0;
   }
 
-  .expand-choice { display: flex; flex-direction: column; gap: 14px; padding: 18px; }
+  .expand-choice { display: flex; flex-direction: column; gap: 14px; padding: 12px; }
 
   .expand-choice-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 
   .expand-choice-profile {
-    display: flex; align-items: flex-start; gap: 12px; flex: 1; min-width: 0;
-    text-align: left; border-radius: 16px; padding: 6px; margin: -6px;
+    display: flex; align-items: flex-start; gap: 7px; flex: 1; min-width: 0;
+    text-align: left; border-radius: 21px; padding: 6px; margin: -6px;
     background: none; border: none; cursor: pointer;
     transition: background 0.15s ease, transform 0.12s ease;
   }
@@ -162,7 +163,7 @@
   .gear-button:hover { background: var(--surface-raised-hover); color: var(--ink); }
   .gear-button:active { transform: scale(0.92); }
 
-  .expand-choice-stats { display: flex; flex-direction: column; gap: 5px; background: var(--surface-raised); border-radius: 14px; padding: 10px 12px; }
+  .expand-choice-stats { display: flex; flex: 1; flex-direction: column; justify-content: space-between; gap: 5px; background: var(--surface-raised); border-radius: 14px; padding: 10px 12px; }
   .stat-bar { display: flex; align-items: center; gap: 5px; }
   .stat-bar-icon { font-size: 12px; line-height: 1; width: 16px; text-align: center; flex-shrink: 0; }
   .stat-bar-track { flex: 1; height: 7px; border-radius: 999px; background: var(--surface-raised-hover); overflow: hidden; }
@@ -182,13 +183,16 @@
   .tab-pill {
     position: absolute; top: 4px; left: 0; bottom: 4px; width: 0; transform: translateX(0);
     background: var(--surface-raised-hover); border-radius: 9px; z-index: 0; pointer-events: none;
+    transition: transform 220ms cubic-bezier(0.22,1,0.36,1), width 220ms cubic-bezier(0.22,1,0.36,1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tab-pill { transition: none; }
   }
   .tab-button {
     position: relative; z-index: 1; flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px;
     font-size: 11px; font-weight: 600; color: var(--ink-dim); padding: 7px 4px; border-radius: 9px;
     background: none; border: none; cursor: pointer; transition: color 0.15s ease;
   }
-  .tab-button-glyph { font-size: 11.5px; }
   .tab-button:hover { color: var(--ink); }
   .tab-button--active { color: var(--ink); }
 
@@ -314,10 +318,10 @@
 
           <div class="tab-bar">
             <span class="tab-pill" id="tabPill"></span>
-            <button class="tab-button tab-button--active" data-tab="habits"><span class="tab-button-glyph">&#8597;</span>Habits</button>
-            <button class="tab-button" data-tab="dailies"><span class="tab-button-glyph">&#9728;</span>Dailies</button>
-            <button class="tab-button" data-tab="todos"><span class="tab-button-glyph">&#10003;</span>To-Dos</button>
-            <button class="tab-button" data-tab="rewards"><span class="tab-button-glyph">&#9733;</span>Rewards</button>
+            <button class="tab-button tab-button--active" data-tab="habits">Habits</button>
+            <button class="tab-button" data-tab="dailies">Dailies</button>
+            <button class="tab-button" data-tab="todos">To-Dos</button>
+            <button class="tab-button" data-tab="rewards">Rewards</button>
           </div>
 
           <div class="tab-content">
@@ -490,9 +494,14 @@
   const tabPanels = Array.from(document.querySelectorAll(".tab-panel"));
   const tabPill = document.getElementById("tabPill");
 
-  function movePill(btn) {
+  function movePill(btn, animate = true) {
+    if (!animate) tabPill.style.transition = "none";
     tabPill.style.transform = `translateX(${btn.offsetLeft}px)`;
     tabPill.style.width = `${btn.offsetWidth}px`;
+    if (!animate) {
+      tabPill.offsetHeight;
+      tabPill.style.transition = "";
+    }
   }
 
   tabButtons.forEach(btn => {
@@ -664,7 +673,7 @@
       requestAnimationFrame(() => {
         EXPANDED.h = expandedContent.scrollHeight;
         syncPortraitSize();
-        movePill(document.querySelector(".tab-button--active"));
+        movePill(document.querySelector(".tab-button--active"), false);
       });
       posTarget = clampToViewport(posX.v, posY.v, EXPANDED.w, EXPANDED.h);
     } else {
@@ -856,7 +865,7 @@
   expandedContent.style.opacity = 0;
   expandedContent.style.pointerEvents = "none";
 
-  requestAnimationFrame(() => movePill(document.querySelector(".tab-button--active")));
+  requestAnimationFrame(() => movePill(document.querySelector(".tab-button--active"), false));
 </script>
 
 </body>
