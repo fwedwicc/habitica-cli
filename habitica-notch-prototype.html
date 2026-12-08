@@ -179,31 +179,25 @@
   .currency-pill--gems { color: var(--accent-gems); }
   .currency-pill--gold { color: var(--accent-gold); }
 
-  .tab-bar { position: relative; display: flex; gap: 4px; background: var(--surface-raised); border-radius: 12px; padding: 4px; }
+  .tab-bar { position: relative; display: flex; gap: 4px; background: var(--surface-raised); border-radius: 16px; padding: 3px; }
   .tab-pill {
-    position: absolute; top: 4px; left: 0; bottom: 4px; width: 0; transform: translateX(0);
-    background: var(--surface-raised-hover); border-radius: 9px; z-index: 0; pointer-events: none;
-    transition: transform 220ms cubic-bezier(0.22,1,0.36,1), width 220ms cubic-bezier(0.22,1,0.36,1);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .tab-pill { transition: none; }
+    position: absolute; top: 3px; left: 0; bottom: 3px; width: 0; transform: translateX(0);
+    background: var(--surface-raised-hover); border-radius: 13px; z-index: 0; pointer-events: none;
   }
   .tab-button {
     position: relative; z-index: 1; flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px;
-    font-size: 11px; font-weight: 600; color: var(--ink-dim); padding: 7px 4px; border-radius: 9px;
+    font-size: 11px; font-weight: 400; color: var(--ink-dim); padding: 7px 4px; border-radius: 13px;
     background: none; border: none; cursor: pointer; transition: color 0.15s ease;
   }
   .tab-button:hover { color: var(--ink); }
   .tab-button--active { color: var(--ink); }
 
-  .tab-content { position: relative; min-height: 236px; }
+  .tab-content { position: relative; transition: height 220ms cubic-bezier(0.22,1,0.36,1); }
   .tab-panel {
-    position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px;
+    position: absolute; top: 0; left: 0; right: 0; display: flex; flex-direction: column; gap: 6px;
     opacity: 0; transform: translateX(10px); pointer-events: none;
     transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22,1,0.36,1);
-    max-height: 236px; overflow-y: auto; scrollbar-width: none;
   }
-  .tab-panel::-webkit-scrollbar { display: none; }
   .tab-panel.active { opacity: 1; transform: translateX(0); pointer-events: auto; }
 
   .panel-empty { color: var(--ink-faint); font-size: 12px; text-align: center; padding: 24px 0; }
@@ -324,7 +318,7 @@
             <button class="tab-button" data-tab="rewards">Rewards</button>
           </div>
 
-          <div class="tab-content">
+          <div class="tab-content" id="tabContent">
             <div class="score-feedback-host"><div class="score-feedback" id="scoreFeedback">+1 XP</div></div>
 
             <div class="tab-panel active" data-panel="habits" id="habitsPanel"></div>
@@ -494,15 +488,30 @@
   const tabPanels = Array.from(document.querySelectorAll(".tab-panel"));
   const tabPill = document.getElementById("tabPill");
 
+  const prefersReducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
   function movePill(btn, animate = true) {
-    if (!animate) tabPill.style.transition = "none";
-    tabPill.style.transform = `translateX(${btn.offsetLeft}px)`;
-    tabPill.style.width = `${btn.offsetWidth}px`;
-    if (!animate) {
-      tabPill.offsetHeight;
-      tabPill.style.transition = "";
+    tabPillXTarget = btn.offsetLeft;
+    tabPillWTarget = btn.offsetWidth;
+    if (!animate || prefersReducedMotion) {
+      tabPillX.v = tabPillXTarget; tabPillX.vel = 0;
+      tabPillW.v = tabPillWTarget; tabPillW.vel = 0;
+      tabPill.style.transform = `translateX(${tabPillX.v}px)`;
+      tabPill.style.width = `${tabPillW.v}px`;
+    } else {
+      ensureLoop();
     }
   }
+
+  const tabContent = document.getElementById("tabContent");
+  function syncTabContentHeight() {
+    const active = document.querySelector(".tab-panel.active");
+    if (!active) return;
+    const h = active.offsetHeight;
+    if (h <= 0) return;
+    tabContent.style.height = h + "px";
+  }
+  tabPanels.forEach(p => new ResizeObserver(syncTabContentHeight).observe(p));
 
   tabButtons.forEach(btn => {
     btn.addEventListener("click", () => {
@@ -510,6 +519,7 @@
       btn.classList.add("tab-button--active");
       tabPanels.forEach(p => p.classList.toggle("active", p.dataset.panel === btn.dataset.tab));
       movePill(btn);
+      syncTabContentHeight();
     });
   });
 
@@ -528,6 +538,8 @@
   const POSITION_SPRING = { stiffness: 340, damping: 26, mass: 1 };
   const SIZE_SPRING = { stiffness: 400, damping: 30, mass: 1 };
   const OPACITY_SPRING = { stiffness: 420, damping: 34, mass: 1 };
+  const TAB_PILL_POSITION_SPRING = { stiffness: 200, damping: 20, mass: 1 };
+  const TAB_PILL_SIZE_SPRING = { stiffness: 230, damping: 22, mass: 1 };
 
   // Idle/resting: avatar + 3 stat bars - stacked in a column when docked to
   // a vertical edge (left/right), side by side in a row when docked to a
@@ -648,6 +660,10 @@
   const sizeH = { v: 0, vel: 0 };
   const collapsedOp = { v: 1, vel: 0 };
   const expOp = { v: 0, vel: 0 };
+  const tabPillX = { v: 0, vel: 0 };
+  const tabPillW = { v: 0, vel: 0 };
+  let tabPillXTarget = 0;
+  let tabPillWTarget = 0;
 
   let posTarget = { x: posX.v, y: posY.v };
   let dragging = false;
@@ -741,11 +757,17 @@
     expandedContent.style.pointerEvents = expOp.v > 0.5 ? "auto" : "none";
     pill.style.cursor = (expanded && expTarget) ? "default" : (dragging ? "grabbing" : "grab");
 
+    springTo(tabPillX, tabPillXTarget, TAB_PILL_POSITION_SPRING, dt);
+    springTo(tabPillW, tabPillWTarget, TAB_PILL_SIZE_SPRING, dt);
+    tabPill.style.transform = `translateX(${tabPillX.v}px)`;
+    tabPill.style.width = `${tabPillW.v}px`;
+
     const posRest = !dragging && springAtRest(posX, posTarget.x) && springAtRest(posY, posTarget.y);
     const sizeRest = springAtRest(sizeW, t.w) && springAtRest(sizeH, t.h);
     const opRest = springAtRest(collapsedOp, collapsedTarget) && springAtRest(expOp, expTarget);
+    const tabPillRest = springAtRest(tabPillX, tabPillXTarget) && springAtRest(tabPillW, tabPillWTarget);
 
-    if (dragging || !posRest || !sizeRest || !opRest) {
+    if (dragging || !posRest || !sizeRest || !opRest || !tabPillRest) {
       rafId = requestAnimationFrame(frame);
     } else {
       rafId = null;
@@ -849,6 +871,17 @@
     expandChoicePortrait.style.height = h + "px";
   }
   new ResizeObserver(syncPortraitSize).observe(expandChoiceInfo);
+
+  // Keeps the overall shell height following the active tab's content
+  // height live (not just at the moment the panel opens) - needed since
+  // switching tabs now resizes tab-content instead of it staying pinned
+  // to a fixed height.
+  new ResizeObserver(() => {
+    if (!expanded) return;
+    EXPANDED.h = expandedContent.scrollHeight;
+    posTarget = clampToViewport(posX.v, posY.v, EXPANDED.w, EXPANDED.h);
+    ensureLoop();
+  }).observe(expandedContent);
 
   remeasureCollapsed();
   applyShape("column");
